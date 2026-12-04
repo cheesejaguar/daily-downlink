@@ -1,0 +1,1741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Starmind orbital datacenter cost review</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Plan: an engineering review document. One 1120px column on a cool grey plane, white figure cards, a sticky scenario bar that scopes every chart below it. Blue is the only accent; chart hues come from a fixed categorical order. */
+:root{color-scheme:light;--plane:#f3f5f7;--surface:#ffffff;--surface-2:#f7f8fa;--ink:#14181d;--ink-2:#5a6370;--line:#e3e6ea;--line-2:#c5cad1;--accent:#1757ac;--accent-wash:#e9f1fc;--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--s6:#008a17;--s7:#6a4ce2;--s8:#ec4647;--ref:#8b939d;--good:#0aac23;--warn:#fbb315;--serious:#f18a59;--crit:#dc3c3d;--hb2:#1b64be;--hb1:#84b9f3;--h0:#e4e7eb;--hr1:#f8cfcf;--hr2:#f2a3a3;--hr3:#ea7475;--hr4:#d94748;--hr5:#a92d2e;--font-display:'IBM Plex Sans Condensed','Arial Narrow',system-ui,sans-serif;--font-body:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif;--font-mono:'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--plane:#0c0e11;--surface:#181b20;--surface-2:#1e2228;--ink:#eceff2;--ink-2:#9ca4ae;--line:#2b3037;--line-2:#444b55;--accent:#84b9f3;--accent-wash:#1a2636;--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--s7:#9887ef;--s8:#eb6263;--ref:#7b838d;--hb2:#6aabf1;--hb1:#1f5ea8;--h0:#383c42;--hr1:#5a2a2b;--hr2:#833536;--hr3:#b04243;--hr4:#dc5859;--hr5:#f58d8d}}
+:root[data-theme="dark"]{color-scheme:dark;--plane:#0c0e11;--surface:#181b20;--surface-2:#1e2228;--ink:#eceff2;--ink-2:#9ca4ae;--line:#2b3037;--line-2:#444b55;--accent:#84b9f3;--accent-wash:#1a2636;--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--s7:#9887ef;--s8:#eb6263;--ref:#7b838d;--hb2:#6aabf1;--hb1:#1f5ea8;--h0:#383c42;--hr1:#5a2a2b;--hr2:#833536;--hr3:#b04243;--hr4:#dc5859;--hr5:#f58d8d}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--plane);color:var(--ink);font:400 16px/1.6 var(--font-body)}
+main,header.top,footer{max-width:1120px;margin:0 auto;padding:0 20px}
+h1,h2,h3{font-family:var(--font-display);font-weight:600;line-height:1.15;text-wrap:balance;margin:0}
+h2{font-size:30px;margin:0 0 10px}h3{font-size:19px;font-family:var(--font-body);line-height:1.3}
+p{margin:0 0 14px;max-width:70ch}a{color:var(--accent);text-underline-offset:2px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+.num,td.num,th.num{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header.top{padding-top:44px;padding-bottom:8px}
+.eyebrow{font:500 12px/1 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2);margin:0 0 14px}
+h1{font-size:clamp(32px,5vw,52px);max-width:20ch;margin-bottom:18px}
+.lede{font-size:19px;line-height:1.55;max-width:66ch;color:var(--ink)}
+.lede b,.prose b[data-b],td b[data-b]{font-weight:600;font-variant-numeric:tabular-nums}
+.verdict{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:26px 0 8px}
+.verdict article{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.verdict h3{font-size:13px;font-family:var(--font-mono);font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);margin-bottom:8px}
+.verdict p{margin:0;font-size:15px;line-height:1.5}
+.pill{display:inline-flex;align-items:center;gap:6px;font:500 13px/1 var(--font-body);padding:5px 9px 5px 7px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--ink);white-space:nowrap}
+.pill i{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
+.pill.good i{background:var(--good)}.pill.warn i{background:var(--warn);border-radius:2px;transform:rotate(45deg)}.pill.serious i{background:var(--serious);border-radius:2px}.pill.crit i{background:var(--crit);border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%)}
+@media (max-width:820px){.verdict{grid-template-columns:minmax(0,1fr)}.pill{white-space:normal;line-height:1.3}}
+</style>
+<header class="top" id="summary">
+  <p class="eyebrow">Techno-economic review · figures as of 4 December 2026 · 2026 US dollars</p>
+  <h1>One million orbital datacenters: cost, schedule and return</h1>
+  <p class="lede">SpaceX holds an FCC licence for up to 1,000,000 Starmind compute satellites, <b data-b="gwTotal"></b> GW in all. On central engineering assumptions, getting a million of them working in orbit takes until <b data-b="base.fullYear"></b>, about <b data-b="base.flightsToFill"></b> Starship flights and <b data-b="base.cumCapexAtFull"></b> of cumulative capital, then roughly <b data-b="base.steadyCapex"></b> a year to replace satellites as they age out. A megawatt costs <b data-b="base.capexPerMw"></b> up front in orbit against <b data-b="terr.capex"></b> on the ground. Taking every SpaceX target at face value brings the orbital figure to <b data-b="sx.capexPerMw"></b>, which beats the ground. No hardware flown so far supports those targets.</p>
+  <div class="verdict">
+    <article><h3>Feasibility</h3><p><span class="pill serious"><i></i>Physically possible, not on the stated timeline</span></p><p style="margin-top:10px">Nothing in the plan breaks physics. It needs about <b data-b="base.peakPerDay"></b> Starship launches a day from <b data-b="base.pads"></b> pads; today's licences allow 145 a year and the vehicle flew four times in 2026.</p></article>
+    <article><h3>Cost</h3><p><span class="pill crit"><i></i><span><span data-b="base.premiumX"></span> the terrestrial cost per MW-year</span></span></p><p style="margin-top:10px">Chips cost the same in either place and are about two thirds of a ground build. Orbit swaps a <b data-b="terr.facility"></b>/MW building and a power bill for a satellite and a launch that are written off in five years.</p></article>
+    <article><h3>Return</h3><p><span class="pill crit"><i></i>Negative unless SpaceX's own targets are met</span></p><p style="margin-top:10px">One vintage returns <b data-b="base.irr"></b> a year in the base case and <b data-b="sx.irr"></b> at SpaceX's stated targets, against <b data-b="terr.irr"></b> for the same chips on the ground.</p></article>
+  </div>
+</header>
+
+<style>
+.bar{position:sticky;top:0;z-index:20;background:var(--plane);background:color-mix(in srgb,var(--plane) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);margin-top:22px}
+.bar-in{max-width:1120px;margin:0 auto;padding:10px 20px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.bar-lab{font:500 12px/1 var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2)}
+.seg{display:inline-flex;border:1px solid var(--line-2);border-radius:8px;overflow:hidden;background:var(--surface)}
+.seg button{font:500 14px/1 var(--font-body);padding:9px 13px;border:0;background:transparent;color:var(--ink);cursor:pointer;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}.seg button:hover{background:var(--surface-2)}
+.seg button[aria-checked="true"]{background:var(--accent);color:var(--surface)}
+.btn{font:500 14px/1 var(--font-body);padding:9px 13px;border:1px solid var(--line-2);border-radius:8px;background:var(--surface);color:var(--ink);cursor:pointer}
+.btn:hover{background:var(--surface-2)}.btn[aria-expanded="true"]{border-color:var(--accent);color:var(--accent)}
+.edited{font:500 12px/1 var(--font-mono);color:var(--ink-2)}
+#assump{max-width:1120px;margin:0 auto;padding:6px 20px 18px}
+#assump[hidden]{display:none}
+.sl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:4px 26px}
+.sl-group{grid-column:1/-1;font:500 12px/1 var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);margin:14px 0 2px}
+.sl{display:grid;grid-template-columns:1fr auto;gap:0 10px;align-items:baseline;padding:5px 0}
+.sl label{font-size:13.5px;color:var(--ink)}.sl output{font:500 13px/1 var(--font-mono);color:var(--ink)}
+.sl input{grid-column:1/-1;width:100%;accent-color:var(--accent);margin:4px 0 0}
+</style>
+<div class="bar" id="controls">
+  <div class="bar-in">
+    <span class="bar-lab" id="scn-lab">Scenario</span>
+    <div class="seg" role="radiogroup" aria-labelledby="scn-lab">
+      <button type="button" role="radio" id="scn-spacex" data-scn="spacex" aria-checked="false">SpaceX stated targets</button>
+      <button type="button" role="radio" id="scn-base" data-scn="base" aria-checked="true">Engineering base case</button>
+      <button type="button" role="radio" id="scn-conservative" data-scn="conservative" aria-checked="false">Conservative</button>
+    </div>
+    <button type="button" class="btn" id="toggle-assump" aria-expanded="false" aria-controls="assump">Adjust assumptions</button>
+    <button type="button" class="btn" id="reset" hidden>Reset to scenario</button>
+    <span class="edited" id="edited" hidden>Edited from preset</span>
+  </div>
+  <div id="assump" hidden><div class="sl-grid" id="sl-grid"></div></div>
+</div>
+
+<style>
+main{padding-top:26px;padding-bottom:60px}
+section{margin:0 0 64px;scroll-margin-top:70px}
+.sec-num{font:500 12px/1 var(--font-mono);letter-spacing:.08em;color:var(--ink-2);margin:0 0 8px}
+.prose p{font-size:16.5px}.prose{margin-bottom:22px}
+.tiles{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr);gap:14px;margin-bottom:14px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px 18px;min-width:0}
+.tile .t-lab{font-size:13.5px;color:var(--ink-2);margin:0 0 6px}
+.tile .t-val{font:600 30px/1.1 var(--font-body);margin:0;letter-spacing:-.01em}
+.tile.hero .t-val{font-size:clamp(46px,6vw,64px)}
+.tile .t-sub{font-size:13.5px;color:var(--ink-2);margin:8px 0 0;line-height:1.45}
+.tiles.six{grid-template-columns:repeat(3,minmax(0,1fr))}
+.fig{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px 20px 14px;margin:0 0 18px;min-width:0}
+.fig figcaption{margin-bottom:10px}.fig-sub{font-size:14px;color:var(--ink-2);margin:4px 0 0;max-width:80ch}
+.fig-note{font-size:13px;color:var(--ink-2);margin:10px 0 0;max-width:90ch}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}.two>.fig{margin-bottom:18px}
+.viz-legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0 0 8px;font-size:13px;color:var(--ink-2)}
+.viz-leg-item{display:inline-flex;align-items:center;gap:6px}
+.viz-leg-sw{width:11px;height:11px;border-radius:3px;display:inline-block}.viz-leg-sw.is-line{height:3px;width:16px;border-radius:2px}
+.viz-plot svg{display:block;overflow:visible}
+.viz-plot text{font-family:var(--font-body)}
+.viz-tick{font-size:11.5px;fill:var(--ink-2);font-variant-numeric:tabular-nums}
+.viz-axis{font-size:12px;fill:var(--ink-2)}
+.viz-rowlab{font-size:13.5px;fill:var(--ink)}.viz-rowlab.is-strong{font-weight:600}.viz-rowlab.is-small{font-size:12.5px}
+.viz-rowsub{font-size:12px;fill:var(--ink-2)}
+.viz-val{font-size:12.5px;fill:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}.viz-val.is-small{font-size:11.5px}
+.viz-group{font-size:12px;fill:var(--ink-2);font-family:var(--font-mono);letter-spacing:.05em;text-transform:uppercase}
+.viz-note{font-size:11.5px;fill:var(--ink-2)}
+.viz-grid{stroke:var(--line);stroke-width:1}.viz-base{stroke:var(--line-2);stroke-width:1}
+.viz-ref{stroke:var(--ink-2);stroke-width:1;opacity:.55}.viz-now{stroke:var(--ink);stroke-width:1.5}
+.viz-hair{stroke:var(--ink-2);stroke-width:1}
+.viz-line{stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.viz-dot{stroke:var(--surface);stroke-width:2}
+.viz-mark{cursor:default;outline:none}.viz-mark:hover,.viz-mark:focus-visible{filter:brightness(1.12)}.viz-mark:focus-visible{stroke:var(--ink);stroke-width:1.5}
+.viz-cell:hover{stroke:var(--ink);stroke-width:1.5}
+.viz-hit{outline:none;cursor:crosshair}.viz-hit:focus-visible{stroke:var(--accent);stroke-width:1.5}
+.viz-marker{fill:var(--surface);stroke:var(--ink);stroke-width:2}.viz-marker-lab{font-size:12px;font-weight:600;fill:var(--ink);paint-order:stroke;stroke:var(--surface);stroke-width:3px}
+.viz-tip{position:fixed;display:none;z-index:50;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--line-2);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.16);padding:9px 11px;font-size:13px;max-width:320px}
+.viz-tip-title{font-weight:600;margin-bottom:5px}
+.viz-tip-row{display:flex;align-items:baseline;gap:7px;line-height:1.5}
+.viz-tip-key{width:12px;height:3px;border-radius:2px;flex:none;align-self:center}
+.viz-tip-val{font-weight:600;font-variant-numeric:tabular-nums}.viz-tip-lab{color:var(--ink-2)}
+.viz-tip-note{color:var(--ink-2);margin-top:5px;font-size:12.5px;line-height:1.4}
+details.tv{margin-top:8px;border-top:1px solid var(--line);padding-top:8px}
+details.tv summary{font-size:13px;color:var(--accent);cursor:pointer;width:max-content}
+.viz-table-scroll,.tbl-scroll{overflow-x:auto;margin-top:8px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+caption{text-align:left;color:var(--ink-2);font-size:13px;padding-bottom:6px}
+th,td{text-align:left;padding:7px 10px 7px 0;border-bottom:1px solid var(--line);vertical-align:top}
+thead th{font-weight:500;color:var(--ink-2);font-size:12.5px;border-bottom:1px solid var(--line-2);white-space:nowrap}
+tbody th{font-weight:500}td.num,th.num{text-align:right;padding-right:0;padding-left:10px;white-space:nowrap}td.num+td:not(.num),th.num+th:not(.num){padding-left:22px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin:0 0 18px;min-width:0}
+.card h3{margin-bottom:8px}
+.small{font-size:13px;color:var(--ink-2)}
+.strip{display:flex;flex-wrap:wrap;gap:3px;margin-top:4px}
+.strip span{font:500 11px/1 var(--font-mono);padding:6px 0 5px;width:calc((100% - 33px)/12);min-width:30px;text-align:center;border-radius:3px;color:var(--ink);background:var(--surface-2);border:1px solid var(--line)}
+.strip span b{display:block;font-weight:500;color:var(--ink-2)}
+.strip span i{display:block;height:6px;border-radius:3px;margin:6px 5px 0}
+@media (max-width:820px){.tiles,.tiles.six,.two{grid-template-columns:minmax(0,1fr)}h2{font-size:26px}.fig,.card{padding:14px 14px 10px}}
+</style>
+<main>
+
+<section id="headline" aria-label="Headline figures for the selected scenario">
+  <div class="tiles">
+    <div class="tile hero"><p class="t-lab">Cumulative capital by the time one million satellites are working</p><p class="t-val" id="k-hero"></p><p class="t-sub" id="k-hero-sub"></p></div>
+    <div class="tile"><p class="t-lab">Up-front cost per MW in orbit</p><p class="t-val" id="k-capex"></p><p class="t-sub" id="k-capex-sub"></p></div>
+    <div class="tile"><p class="t-lab">Levelised cost per delivered MW-year</p><p class="t-val" id="k-lcoc"></p><p class="t-sub" id="k-lcoc-sub"></p></div>
+  </div>
+  <div class="tiles six">
+    <div class="tile"><p class="t-lab">Starship launches per day to hold one million</p><p class="t-val" id="k-day"></p><p class="t-sub" id="k-day-sub"></p></div>
+    <div class="tile"><p class="t-lab">One million satellites on orbit</p><p class="t-val" id="k-year"></p><p class="t-sub" id="k-year-sub"></p></div>
+    <div class="tile"><p class="t-lab">Return on one vintage of satellites</p><p class="t-val" id="k-irr"></p><p class="t-sub" id="k-irr-sub"></p></div>
+  </div>
+  <p class="small">Tiles and every chart below follow the scenario selected in the bar above. The SpaceX case takes every company target at face value and the conservative case sets every assumption at the pessimistic end of its published range at once, so they bound the outcome; the base case is the central estimate. Scenarios differ in satellite engineering, launch and reliability only. Chip price, compute revenue, cost of capital and the terrestrial comparator are held equal. Figures in the running text are the presets and do not move with the sliders.</p>
+</section>
+
+<section id="plan">
+  <p class="sec-num">01</p>
+  <h2>What has been licensed, promised and flown</h2>
+  <div class="prose">
+    <p>The plan now has a name, a satellite design and a licence. It has no flight hardware. SpaceX calls the constellation Starmind and the satellite AI1. The first compute satellite is targeted for the second half of 2027, a date that moved from 2028 at the earliest in the IPO prospectus to Q3 2027 in Musk's November guidance. Every cost figure in this review therefore rests on stated designs and on analogues such as Starlink, and the table separates the three kinds of evidence.</p>
+  </div>
+  <div class="card"><div class="tbl-scroll"><table>
+    <thead><tr><th scope="col" style="width:14%">Evidence</th><th scope="col">What it says</th><th scope="col" style="width:24%">Source</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Licensed</th><td>FCC granted the application in part on 25 November 2026: up to 1,000,000 satellites in six 50 km shells between 500 and 1,002 km. Only the two shells at 550 to 585 km clear debris rules today; higher shells need a modification. Milestones: first satellite by November 2033, 100,000 by 2035, 500,000 by 2038, all 1,000,000 by November 2040. Radio authority covers backup Ka-band telemetry only.</td><td><a href="https://docs.fcc.gov/public/attachments/DA-26-113A1.pdf">FCC acceptance DA 26-113</a>; grant terms via <a href="https://ppc.land/spacex-wins-fcc-approval-for-up-to-1-million-data-centers-in-orbit/">ppc.land</a>, <a href="https://siliconangle.com/2026/11/25/fcc-clears-spacex-to-put-up-to-1-million-starmind-data-centers-in-space/">SiliconANGLE</a></td></tr>
+      <tr><th scope="row">Stated design</th><td>AI1: 150 kW peak and 120 kW average compute, 70 m span by 20 m, up to 110 m² of pumped-liquid radiator, "70 kW per ton", 30 to 50 satellites per Starship. Musk's flux figures are 1,400 W/m² for radiators and 250 W/m² for arrays. Mass, unit cost and design life are unpublished.</td><td><a href="https://new.spacex.com/spacexai/starmind">SpaceX Starmind page</a>; <a href="https://www.datacenterdynamics.com/en/news/spacex-details-ai1-satellite-data-center-claims-150kw-peak-compute/">DCD</a>; <a href="https://www.lightreading.com/data-centers/musk-magic-not-needed-for-spacex-s-orbital-ai-data-center-plan">Light Reading</a></td></tr>
+      <tr><th scope="row">Stated rate</th><td>1 million tonnes a year to orbit at 100 kW per tonne, or 100 GW a year, on about 10,000 Starship launches a year. Ramp guidance: about 1 GW a year by end-2027, 10 GW a year around mid-2029, 100 GW a year around 2030, built at an 11 million sq ft factory in Bastrop, Texas. Musk on the cost crossover: "In 36 months, but probably closer to 30" (February 2026).</td><td><a href="https://www.sec.gov/Archives/edgar/data/1181412/000162828026040364/spaceexplorationtechnologib.htm">SpaceX S-1/A</a>; <a href="https://www.dwarkesh.com/p/elon-musk">Dwarkesh podcast</a>; <a href="https://www.tomshardware.com/tech-industry/big-tech/spacex-unveils-11-million-square-foot-gigasat-factory-a-new-manufacturing-facility-for-space-based-data-centers-aims-for-1-gw-year-of-space-ai-compute-by-late-2027-from-its-satellites">Tom's Hardware</a></td></tr>
+      <tr><th scope="row">Flown</th><td>Starship: 15 flights, 10 successes. Version 3 flew four times in 2026, reached orbit on 28 September carrying 26 Starlink V3 satellites (about 44 t against a 100 t design value) and made the first ship tower catch in November. Not yet shown: ship reflight, V3 booster recovery. Compute in orbit to date is one Nvidia H100 on Starcloud-1 and a Google test craft with four TPUs.</td><td><a href="https://en.wikipedia.org/wiki/SpaceX_Starship">Starship flight record</a>; <a href="https://spaceq.ca/starship-flight-15-ship-catch-booster-lost/">SpaceQ</a>; <a href="https://blog.google/innovation-and-ai/models-and-research/google-research/project-suncatcher-satellite-response/">Google</a></td></tr>
+      <tr><th scope="row">Launch licences</th><td>Environmental approvals cover 145 Starship launches a year: 25 at Starbase, 44 at LC-39A, 76 at SLC-37. One pad is operational. Falcon 9 flew 165 times in 2025 and about 126 times so far in 2026.</td><td><a href="https://www.nasaspaceflight.com/2026/01/faa-advances-approval-44-starship-launches-39a/">NASASpaceflight</a>; <a href="https://keeptrack.space/x-report/spacex-brief-2026-12-02">KeepTrack</a></td></tr>
+      <tr><th scope="row">Money</th><td>The June 2026 IPO raised $75 billion. The prospectus warns that orbital compute "may not achieve commercial viability". All AI revenue to date is terrestrial.</td><td><a href="https://techcrunch.com/2026/06/16/spacex-is-public-everything-you-need-to-know-post-ipo/">TechCrunch</a>; <a href="https://www.sec.gov/Archives/edgar/data/1181412/000162828026040364/spaceexplorationtechnologib.htm">S-1/A</a></td></tr>
+    </tbody></table></div>
+  </div>
+</section>
+
+<section id="satellite">
+  <p class="sec-num">02</p>
+  <h2>The satellite: mass, unit cost and development time</h2>
+  <div class="prose">
+    <p>Mass per kilowatt is the variable that decides the launch count, and it is where SpaceX's figure and independent estimates differ most. SpaceX states 70 kW per tonne. Rebuilding AI1 from its own published fluxes gives <b data-b="sx.satT"></b> per satellite, or <b data-b="sx.kwPerT"></b> kW per tonne, so the claim is internally consistent. It depends on three things that have not flown: radiators rejecting 1,400 W/m², which implies a mean surface near 69 °C with a perfect view of space when chips throttle at 83 to 85 °C; a compute rack at 2.4 kg/kW when a ground rack is about 11 kg/kW; and arrays at roughly 200 W/kg.</p>
+    <p>The base case uses flown or near-flown values for each subsystem and adds a 10% mass growth allowance. It lands at <b data-b="base.satT"></b> and <b data-b="base.kwPerT"></b> kW per tonne, close to a Starlink V2 Mini (37 to 49 W/kg with no compute cooling) and at the light end of JPL's bottom-up range of 34 to 59 kg/kW. The conservative case sits at the heavy end of that range.</p>
+  </div>
+  <figure class="fig" id="fig-mass">
+    <figcaption><h3>Mass budget of one 120 kW compute satellite</h3><p class="fig-sub">Kilograms by subsystem. Mass sets how many satellites fit on a Starship: <span data-b="sx.satsPerFlight"></span>, <span data-b="base.satsPerFlight"></span> and <span data-b="cons.satsPerFlight"></span> in the three scenarios.</p></figcaption>
+    <div class="viz-legend" data-legend></div><div class="viz-plot" data-plot></div>
+    <details class="tv"><summary>Table view</summary><div data-table></div></details>
+  </figure>
+  <div class="two">
+    <figure class="fig" id="fig-unit">
+      <figcaption><h3>Unit cost of one satellite</h3><p class="fig-sub">$ million, before launch. Chips are the same price in every scenario.</p></figcaption>
+      <div class="viz-legend" data-legend></div><div class="viz-plot" data-plot></div>
+      <details class="tv"><summary>Table view</summary><div data-table></div></details>
+    </figure>
+    <div class="card">
+      <h3>Subsystem assumptions</h3>
+      <div class="tbl-scroll"><table id="tbl-subsys">
+        <thead><tr><th scope="col">Parameter</th><th scope="col" class="num">SpaceX stated</th><th scope="col" class="num">Base</th><th scope="col" class="num">Conservative</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <p class="small" style="margin-top:10px">Anchors: Nvidia's space rack is about 0.5 t for 220 kW; a ground GB200 rack is 1.36 t for 120 kW. NASA lists 3.5 kg/m² as state of the art for deployable radiators; the ISS units work out near 14 kg/m². Starlink's silicon cells cost about $0.5/W; space-grade III-V cells cost about $100/W and the world makes roughly 2 MW of them a year.</p>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Development time for the satellite itself</h3>
+    <div class="tbl-scroll"><table id="tbl-dev">
+      <thead><tr><th scope="col">Phase</th><th scope="col">Company guidance</th><th scope="col">Base case with margin</th><th scope="col">Duration</th><th scope="col">Precedent or basis</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <p class="small" style="margin-top:10px">The base case allows five years from the June 2026 design reveal to volume production. Starlink took about 21 months from its two test satellites to the first operational batch, with a far simpler thermal design, and then four hardware generations to cut premature failures from 17% to about 2%.</p>
+  </div>
+</section>
+
+<section id="schedule">
+  <p class="sec-num">03</p>
+  <h2>Schedule: long-lead items and the critical path</h2>
+  <div class="prose">
+    <p>Six tracks have to converge. The satellite is not the slowest of them. Chips, launch sites and propellant plants each need multi-year construction that has to start before the satellite design is proven, and each has a named precedent for how long that takes. Solid bars are the base-case schedule; the lighter extension is the margin that megaproject base rates say to expect.</p>
+  </div>
+  <figure class="fig" id="fig-gantt">
+    <figcaption><h3>Long-lead schedule, 2026 to 2041</h3><p class="fig-sub">Diamonds are FCC licence milestones. Hover or focus a bar for dates, duration and the precedent behind it.</p></figcaption>
+    <div class="viz-legend" data-legend></div><div class="viz-plot" data-plot></div>
+    <details class="tv"><summary>Table view</summary><div data-table></div></details>
+  </figure>
+  <div class="card">
+    <h3>Long-lead items: capacity today against what the plan needs</h3>
+    <div class="tbl-scroll"><table id="tbl-lead">
+      <thead><tr><th scope="col">Item</th><th scope="col">Capacity today</th><th scope="col">Needed at steady state</th><th scope="col">Lead time to add capacity</th><th scope="col">Capital cost basis</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+  </div>
+</section>
+
+<section id="launch">
+  <p class="sec-num">04</p>
+  <h2>Launch campaign: flights per day, with margins</h2>
+  <div class="prose">
+    <p>A constellation with a five-year design life is never finished. Holding one million satellites on orbit means launching about 200,000 a year for as long as the service runs, plus spares for launch failures, dead-on-arrival units and on-orbit losses. The ledger below builds the flight count one allowance at a time. The chart after it shows what that does to the daily launch rate, year by year, for the selected scenario.</p>
+    <p>Falcon 9 is in the mix as the bridge vehicle for pathfinders and early production. It cannot be more than that. Its whole 2025 flight rate, 165 launches at about 15.5 t each to sun-synchronous orbit, would lift about 0.3% of the mass the base case needs each year.</p>
+  </div>
+  <div class="two">
+    <figure class="fig" id="fig-ledger">
+      <figcaption><h3>Starship flights to put one million satellites up once</h3><p class="fig-sub">Each row adds one allowance to the row above.</p></figcaption>
+      <div class="viz-plot" data-plot></div>
+      <details class="tv"><summary>Table view</summary><div data-table></div></details>
+      <p class="fig-note" id="ledger-note"></p>
+    </figure>
+    <div class="card">
+      <h3>Margins carried in the model</h3>
+      <div class="tbl-scroll"><table id="tbl-margins">
+        <thead><tr><th scope="col">Allowance</th><th scope="col" class="num">SpaceX stated</th><th scope="col" class="num">Base</th><th scope="col" class="num">Conservative</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <p class="small" style="margin-top:10px">Evidence: Starship has failed on 5 of 15 flights and Falcon 9 Block 5 on 0.16%. New vehicles fail on about 22% of their first five flights. Starlink premature losses fell from 17% (V0.9) to 0.3% (V2 Mini Optimized, under two years old); 2 of the first 52 V3 units show anomalies. The SLC-37 environmental review assumes a 20% scrub allowance. Falcon 9 stand-downs after anomalies have run 5 to 14 days.</p>
+    </div>
+  </div>
+  <figure class="fig" id="fig-cadence">
+    <figcaption><h3>Launches per day by vehicle</h3><p class="fig-sub" id="cadence-sub"></p></figcaption>
+    <div class="viz-legend" data-legend></div><div class="viz-plot" data-plot></div>
+    <details class="tv"><summary>Table view</summary><div data-table></div></details>
+    <p class="fig-note" id="cadence-note"></p>
+  </figure>
+  <div class="two">
+    <figure class="fig" id="fig-orbit">
+      <figcaption><h3>Working satellites on orbit</h3><p class="fig-sub">Thousands of satellites, all three scenarios, against the FCC milestones.</p></figcaption>
+      <div class="viz-legend" data-legend></div><div class="viz-plot" data-plot></div>
+      <details class="tv"><summary>Table view</summary><div data-table></div></details>
+    </figure>
+    <div class="card">
+      <h3>What limits deployment each year</h3>
+      <p class="small">Selected scenario. Each year deploys the smallest of four quantities: launch capacity, satellite factory output, chip supply, or the number still needed.</p>
+      <div class="strip" id="strip"></div>
+      <div class="viz-legend" id="strip-legend" style="margin-top:12px"></div>
+      <div class="tbl-scroll" style="margin-top:8px"><table id="tbl-range">
+        <thead><tr><th scope="col">Launch-site demand at peak</th><th scope="col" class="num">Selected scenario</th><th scope="col" class="num">Today</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </div>
+  </div>
+</section>
+
+<section id="cost">
+  <p class="sec-num">05</p>
+  <h2>Cost: orbit against the ground, per megawatt</h2>
+  <div class="prose">
+    <p>A terrestrial AI datacenter costs about $35 to $50 billion per gigawatt all in. Roughly 60 to 70% of that is servers and the rest is the building, power and cooling. Energy is about 7% of annualised cost. So the most that sunlight in orbit can save is the power bill and the building, around a third of the total, and it has to pay for a satellite platform and a launch out of that saving. The chart shows whether it does.</p>
+  </div>
+  <figure class="fig" id="fig-capex">
+    <figcaption><h3>Up-front cost per MW of compute</h3><p class="fig-sub">$ million per MW of IT load, at each scenario's average Starship price over the first fill.</p></figcaption>
+    <div class="viz-legend" data-legend></div><div class="viz-plot" data-plot></div>
+    <details class="tv"><summary>Table view</summary><div data-table></div></details>
+    <p class="fig-note">Losses cover rebuilding and relaunching satellites lost to launch failures and dead-on-arrival units. Contingency applies to everything except purchased chips.</p>
+  </figure>
+  <div class="card">
+    <h3>Metrics directly comparable with a terrestrial build</h3>
+    <div class="tbl-scroll"><table id="tbl-metrics">
+      <thead><tr><th scope="col">Metric</th><th scope="col" class="num">SpaceX stated</th><th scope="col" class="num">Base</th><th scope="col" class="num">Conservative</th><th scope="col" class="num">Terrestrial</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <p class="small" style="margin-top:10px">Terrestrial comparator: $27M/MW of servers and $13M/MW of facility, $90/MWh power at a PUE of 1.25, facility written off over 15 years, chips over five in both places. Published all-in figures run from $35B to $50B per GW (Bernstein, Morgan Stanley, Epoch AI, SemiAnalysis, Nvidia). GPU-hour figures assume 3.1 kW of rack power per Rubin-class GPU.</p>
+  </div>
+  <div class="two">
+    <figure class="fig" id="fig-curve">
+      <figcaption><h3>Cost of the next orbital MW, by year</h3><p class="fig-sub">$ million per MW as Starship's cost per flight falls with cumulative flights.</p></figcaption>
+      <div class="viz-legend" data-legend></div><div class="viz-plot" data-plot></div>
+      <details class="tv"><summary>Table view</summary><div data-table></div></details>
+    </figure>
+    <figure class="fig" id="fig-spend">
+      <figcaption><h3>Programme capital spending by year</h3><p class="fig-sub">$ billion a year, selected scenario.</p></figcaption>
+      <div class="viz-legend" data-legend></div><div class="viz-plot" data-plot></div>
+      <details class="tv"><summary>Table view</summary><div data-table></div></details>
+    </figure>
+  </div>
+  <div class="card">
+    <h3>Cross-check against published estimates</h3>
+    <div class="tbl-scroll"><table id="tbl-third">
+      <thead><tr><th scope="col">Source</th><th scope="col">Headline</th><th scope="col">Key inputs</th><th scope="col">Parity view</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <p class="small" style="margin-top:10px" id="third-note"></p>
+  </div>
+</section>
+
+<section id="returns">
+  <p class="sec-num">06</p>
+  <h2>Return on investment and what would change it</h2>
+  <div class="prose">
+    <p>Revenue is taken at $13 million per MW-year, the figure SemiAnalysis uses and the middle of a wide range: CoreWeave's legacy book realises about $9 million and its newest four to five year contracts are quoted at $20 to $25 million. At that price a terrestrial vintage returns <b data-b="terr.irr"></b> a year and pays back in <b data-b="terr.payback"></b> years. The same chips in orbit return <b data-b="sx.irr"></b> at SpaceX's stated targets and <b data-b="base.irr"></b> in the base case, where the satellite loses about a fifth of its capacity to unrepairable failures over its life.</p>
+    <p>At programme level the base case never recovers its capital: cumulative cash reaches <b data-b="base.cumEnd"></b> by 2050 because each year's replacement launches cost more than the fleet earns. At SpaceX's targets the programme turns cash-positive in <b data-b="sx.breakeven"></b> after a maximum drawdown of <b data-b="sx.drawdown"></b>.</p>
+  </div>
+  <div class="two">
+    <figure class="fig" id="fig-cash">
+      <figcaption><h3>Cumulative programme cash flow</h3><p class="fig-sub">$ trillion, revenue less operating cost less capital, all three scenarios.</p></figcaption>
+      <div class="viz-legend" data-legend></div><div class="viz-plot" data-plot></div>
+      <details class="tv"><summary>Table view</summary><div data-table></div></details>
+    </figure>
+    <figure class="fig" id="fig-mc">
+      <figcaption><h3>Orbital cost relative to terrestrial, 4,000 draws</h3><p class="fig-sub" id="mc-sub"></p></figcaption>
+      <div class="viz-plot" data-plot></div>
+      <details class="tv"><summary>Table view</summary><div data-table></div></details>
+      <p class="fig-note">Each draw samples 20 assumptions from triangular distributions that run from the SpaceX-stated value to the conservative value, with the selected scenario’s value as the most likely.</p>
+    </figure>
+  </div>
+  <figure class="fig" id="fig-heat">
+    <figcaption><h3>Where orbit breaks even</h3><p class="fig-sub">Levelised orbital cost against terrestrial, for combinations of launch price and satellite mass. Other assumptions follow the selected scenario.</p></figcaption>
+    <div class="viz-legend" id="heat-legend"></div><div class="viz-plot" data-plot></div>
+    <details class="tv"><summary>Table view</summary><div data-table></div></details>
+    <p class="fig-note" id="heat-note"></p>
+  </figure>
+  <figure class="fig" id="fig-tornado">
+    <figcaption><h3>Which assumptions move the answer most</h3><p class="fig-sub">Orbital cost premium over terrestrial when one assumption moves to its favourable or unfavourable value and the rest stay at the selected scenario.</p></figcaption>
+    <div class="viz-legend" data-legend></div><div class="viz-plot" data-plot></div>
+    <details class="tv"><summary>Table view</summary><div data-table></div></details>
+  </figure>
+</section>
+
+<section id="feasibility">
+  <p class="sec-num">07</p>
+  <h2>Feasibility assessment</h2>
+  <div class="card"><div class="tbl-scroll"><table id="tbl-feas">
+    <thead><tr><th scope="col" style="width:16%">Dimension</th><th scope="col" style="width:22%">Rating</th><th scope="col">Evidence</th></tr></thead>
+    <tbody></tbody>
+  </table></div></div>
+  <div class="prose" id="feas-prose"></div>
+</section>
+
+<section id="assumptions">
+  <p class="sec-num">08</p>
+  <h2>Assumptions and sources</h2>
+  <div class="card"><div class="tbl-scroll"><table id="tbl-assump">
+    <thead><tr><th scope="col">Parameter</th><th scope="col" class="num">SpaceX stated</th><th scope="col" class="num">Base</th><th scope="col" class="num">Conservative</th><th scope="col">Basis</th></tr></thead>
+    <tbody></tbody>
+  </table></div></div>
+  <div class="card" id="sources"><h3>Sources</h3><div id="src-list" class="small"></div></div>
+</section>
+
+<section id="method">
+  <p class="sec-num">09</p>
+  <h2>Method and limits</h2>
+  <div class="prose" id="method-prose"></div>
+</section>
+
+</main>
+<footer><p class="small" style="padding-bottom:40px">Model and text prepared 4 December 2026. Company figures are as reported by the linked sources; model outputs are estimates, not forecasts. Nothing here is investment advice.</p></footer>
+<script>
+/* Orbital AI datacenter techno-economic model.
+   Pure functions, no DOM. Runs in Node (for checks) and in the page. All money in 2026 USD. */
+(function (root) {
+  'use strict';
+
+  var YEAR0 = 2027, NYEARS = 24;           // campaign simulated 2027..2050
+
+  function crf(r, n) { return r === 0 ? 1 / n : r * Math.pow(1 + r, n) / (Math.pow(1 + r, n) - 1); }
+  function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+
+  /* ---------- 1. Satellite: bottom-up mass and unit cost ---------- */
+  function satellite(p) {
+    var it = p.itKw;
+    var loadKw = it * (1 + p.busLoadFrac);                       // IT + pumps, ADCS, comms, thrusters
+    var eol = Math.pow(1 - p.arrayDegPerYr, p.lifeYears);        // array output remaining at end of life
+    var arrayKw = loadKw / p.pmadEff / eol / (1 - p.eclipseFrac); // beginning-of-life array rating
+    var heatKw = loadKw / p.pmadEff;                             // all bus electrical power ends as heat
+    var radM2 = heatKw * 1000 / p.radWm2;                        // deployed radiator panel area
+    var battKwh = loadKw * p.eclipseFrac * 1.6 / 0.8;            // ~1.6 h orbit, 80% depth of discharge
+    var m = {
+      solar: arrayKw * 1000 / p.arrayWkg,
+      thermal: radM2 * p.radKgM2 + heatKw * p.loopKgPerKw,
+      compute: it * p.computeKgPerKw,
+      battery: battKwh * 1000 / p.battWhKg
+    };
+    var payloadish = m.solar + m.thermal + m.compute + m.battery;
+    m.bus = p.busFixedKg + p.busFrac * payloadish;               // structure, mechanisms, ADCS, avionics, lasers, harness
+    var dry = payloadish + m.bus;
+    m.propellant = p.propFrac * dry;
+    m.margin = p.massMargin * (dry + m.propellant);              // mass growth allowance
+    m.total = dry + m.propellant + m.margin;
+    var ms = p.massScale || 1;
+    if (ms !== 1) Object.keys(m).forEach(function (k2) { m[k2] *= ms; });
+    var c = {
+      solar: arrayKw * 1000 * p.solarUsdW,
+      thermal: radM2 * p.radUsdM2 + heatKw * p.loopUsdKw,
+      bus: m.bus * p.busUsdKg + p.busFixedUsd + m.battery * p.battUsdKg,
+      compute: it * p.chipUsdKw * (1 + p.spaceChipPremium)
+    };
+    if (ms !== 1) { c.solar *= ms; c.thermal *= ms; c.bus *= ms; }
+    c.ait = p.aitFrac * (c.solar + c.thermal + c.bus);           // assembly, integration, test
+    c.platform = c.solar + c.thermal + c.bus + c.ait;            // everything except compute
+    c.total = c.platform + c.compute;
+    return { arrayKw: arrayKw, heatKw: heatKw, radM2: radM2, arrayM2: arrayKw * 1000 / p.arrayWm2,
+      mass: m, kgPerKw: m.total / it, wPerKg: it * 1000 / m.total, cost: c };
+  }
+
+  /* ---------- 2. Launch ---------- */
+  function ssCostAt(p, cumFlights) {                              // Wright's law on cumulative Starship flights
+    var b = Math.log(p.ssLearn) / Math.LN2;
+    return Math.max(p.ssCostFloorM, p.ssCost0M * Math.pow(Math.max(cumFlights, p.ssN0) / p.ssN0, b));
+  }
+  function ssFailAt(p, cumFlights) {                              // reliability growth toward a mature floor
+    var b = Math.log(p.ssFailLearn) / Math.LN2;
+    return Math.max(p.ssFailFloor, p.ssFail0 * Math.pow(Math.max(cumFlights, p.ssN0) / p.ssN0, b));
+  }
+  function standdownAvail(fail, flightsPerYr, days) { return 1 / (1 + fail * flightsPerYr * days / 365); }
+  function ssUsdPerKg(p, costM) { return costM * 1e6 / (p.ssPayloadT * 1000 * p.packing); }
+
+  /* ---------- 3. Per-MW unit economics (one vintage, held for its design life) ---------- */
+  function capacityProfile(p) {                                   // fraction of nameplate MW working in each year of life
+    var out = [], L = Math.round(p.lifeYears);
+    for (var t = 1; t <= L; t++) {
+      var surv = Math.pow(1 - p.satFailPerYr, t - 0.5);           // whole-satellite losses
+      var degr = Math.pow(1 - p.computeDegPerYr, t - 0.5);        // unrepairable node failures inside surviving satellites
+      out.push(surv * degr * p.orbitAvail);
+    }
+    return out;
+  }
+
+  function unitEconomics(p, ssCostM, fixedPerMwM) {
+    var s = satellite(p), satsPerMw = 1000 / p.itKw;
+    var ssFail = p.ssFailFloor, good = (1 - ssFail) * (1 - p.infantMort); // share of built satellites that reach service
+    var usdKg = ssUsdPerKg(p, ssCostM);
+    var o = {};
+    o.compute = satsPerMw * s.cost.compute / 1e6;
+    o.platform = satsPerMw * s.cost.platform / 1e6;
+    o.launch = satsPerMw * s.mass.total * usdKg / 1e6;
+    o.losses = (o.compute + o.platform + o.launch) * (1 / good - 1);      // rebuild + relaunch for launch failures and dead-on-arrival
+    o.ground = p.groundPerMwM;
+    o.fixed = fixedPerMwM || 0;                                           // R&D, factories, pads, propellant plants per MW
+    var sub = o.compute + o.platform + o.launch + o.losses + o.ground + o.fixed;
+    o.contingency = p.contingency * (sub - o.compute);                    // contingency on everything except purchased compute
+    o.capex = sub + o.contingency;
+    var cap = capacityProfile(p), L = cap.length, r = p.wacc;
+    var pvCap = 0, pvOpex = 0, sumCap = 0;
+    for (var t = 1; t <= L; t++) { var d = Math.pow(1 + r, t); pvCap += cap[t - 1] / d; pvOpex += p.orbitOpexPerMwM / d; sumCap += cap[t - 1]; }
+    o.opexYr = p.orbitOpexPerMwM;
+    o.lcoc = (o.capex + pvOpex) / pvCap;                                  // $M per delivered MW-year, levelised
+    o.avgCapacity = sumCap / L;
+    o.usdPerKg = usdKg; o.satsPerMw = satsPerMw; o.life = L;
+
+    // Terrestrial comparator: same chips, refreshed on the same cycle; facility amortised over its own life
+    var g = {};
+    g.compute = p.itKw > 0 ? p.chipUsdKw * 1000 / 1e6 : 0;                // $M per MW of IT
+    g.facility = p.terrFacilityPerMwM;                                    // shell, electrical, cooling
+    g.power = p.terrPowerPerMwM;                                          // on-site generation / interconnect, if any
+    g.capex = g.compute + g.facility + g.power;
+    g.energyYr = p.terrUsdMwh * p.terrPue * 8760 / 1e6;                   // $M per MW-yr of IT
+    g.opexYr = p.terrOpexPerMwM;
+    var facAnn = (g.facility + g.power) * crf(r, p.terrFacilityLife);
+    var pvC = 0, pvCost = g.compute;
+    for (var t2 = 1; t2 <= L; t2++) { var d2 = Math.pow(1 + r, t2); pvC += p.terrAvail / d2; pvCost += (facAnn + g.energyYr + g.opexYr) / d2; }
+    g.lcoc = pvCost / pvC;
+    g.facilityAnn = facAnn;
+
+    // Single-vintage return: invest at t0, operate for L years
+    function irr(flows) {
+      var lo = -0.99, hi = 5, f = function (x) { var v = 0; for (var i = 0; i < flows.length; i++) v += flows[i] / Math.pow(1 + x, i); return v; };
+      if (f(lo) * f(hi) > 0) return f(0) < 0 ? -1 : 5;
+      for (var k = 0; k < 80; k++) { var mid = (lo + hi) / 2; if (f(lo) * f(mid) <= 0) hi = mid; else lo = mid; }
+      return (lo + hi) / 2;
+    }
+    var fo = [-o.capex], fg = [-g.capex], cumO = -o.capex, cumG = -g.capex, payO = null, payG = null;
+    for (var y = 1; y <= L; y++) {
+      var price = p.revPerMwM * Math.pow(1 - p.priceDeflation, y - 1) * p.utilisation;
+      var ro = price * (1 - p.orbitDiscount) * cap[y - 1] - o.opexYr;
+      var rg = price * p.terrAvail - g.energyYr - g.opexYr;
+      if (y === L) rg += (g.facility + g.power) * Math.max(0, 1 - L / p.terrFacilityLife); // facility residual value
+      fo.push(ro); fg.push(rg);
+      if (payO === null && cumO + ro >= 0) payO = y - 1 + (-cumO) / ro; cumO += ro;
+      if (payG === null && cumG + rg >= 0) payG = y - 1 + (-cumG) / rg; cumG += rg;
+    }
+    o.irr = irr(fo); g.irr = irr(fg); o.payback = payO; g.payback = payG; o.flows = fo; g.flows = fg;
+    o.netOverLife = cumO; g.netOverLife = cumG;
+    return { sat: s, orbital: o, terrestrial: g, premium: o.lcoc / g.lcoc - 1 };
+  }
+
+  /* ---------- 4. Deployment campaign, year by year ---------- */
+  function lifeShare(age, L) {                                    // share of a cohort still flying at a given age: retirements spread over L-1, L, L+1
+    if (age < L - 1) return 1; if (age === L - 1) return 0.75; if (age === L) return 0.25; return 0;
+  }
+  function campaign(p) {
+    var s = satellite(p), L = Math.round(p.lifeYears);
+    var cohorts = [], cumSS = p.ssN0, rows = [], fullYear = null, peakOnOrbit = 0;
+    var padCap = 365 * p.padFlightsPerDay * p.weatherAvail;      // flights per pad per year while the fleet is cleared to fly
+    var satsPerSS = Math.floor(p.ssPayloadT * 1000 * p.packing / s.mass.total);
+    var satsPerF9 = Math.floor(p.f9PayloadT * 1000 * p.packing / s.mass.total);
+    var i, j, k;
+    for (i = 0; i < NYEARS; i++) {
+      var year = YEAR0 + i, alive = 0;
+      for (j = 0; j < cohorts.length; j++) {
+        var age = i - cohorts[j].i;
+        cohorts[j].aliveNow = cohorts[j].n * Math.pow(1 - p.satFailPerYr, age) * lifeShare(age, L);
+        alive += cohorts[j].aliveNow;
+      }
+      var ssNominal = year < p.ssStartYear ? 0 : Math.min(p.ssCapPerYr, p.ssStartPerYr * Math.pow(p.ssGrowth, year - p.ssStartYear));
+      var ssFail = ssFailAt(p, cumSS + ssNominal / 2);
+      var flyShare = standdownAvail(ssFail, ssNominal, p.standdownDays);   // share of the year the fleet is cleared to fly
+      var ssFlightsCap = Math.floor(ssNominal * flyShare);
+      var f9FlightsCap = (year >= p.f9StartYear && year <= p.f9EndYear) ? p.f9PerYr : 0;
+      var launchCapSats = ssFlightsCap * satsPerSS + f9FlightsCap * satsPerF9;
+      var factoryCap = year < p.factoryStartYear ? 0 : Math.min(p.factoryCapPerYr, p.factoryStartPerYr * Math.pow(p.factoryGrowth, year - p.factoryStartYear));
+      var chipCap = year < p.chipStartYear ? 0 : Math.min(p.chipCapGwYr, p.chipStartGwYr * Math.pow(p.chipGrowth, year - p.chipStartYear)) * 1e6 / p.itKw;
+      var goodShare = (1 - ssFail) * (1 - p.infantMort);
+      var need = Math.max(0, (p.nSats - alive) / goodShare);
+      var launched = Math.floor(Math.min(need, launchCapSats, factoryCap, chipCap));
+      var binding = launched <= 0 ? 'none' : (need <= Math.min(launchCapSats, factoryCap, chipCap) ? 'demand' : (launchCapSats <= Math.min(factoryCap, chipCap) ? 'launch' : (factoryCap <= chipCap ? 'factory' : 'chips')));
+      var f9Flights = satsPerF9 > 0 ? Math.min(f9FlightsCap, Math.ceil(launched / satsPerF9)) : 0;
+      var onF9 = Math.min(launched, f9Flights * satsPerF9);
+      var ssFlights = satsPerSS > 0 ? Math.ceil((launched - onF9) / satsPerSS) : 0;
+      var ssCost = ssCostAt(p, cumSS + ssFlights / 2);
+      cumSS += ssFlights;
+      var good = onF9 * (1 - p.f9Fail) * (1 - p.infantMort) + (launched - onF9) * (1 - ssFail) * (1 - p.infantMort);
+      cohorts.push({ i: i, n: good, aliveNow: good });
+      var endAlive = alive + good;
+      peakOnOrbit = Math.max(peakOnOrbit, endAlive);
+      if (fullYear === null && endAlive >= p.nSats * 0.995) fullYear = year;
+      var mwAvg = 0, revenue = 0;
+      for (k = 0; k < cohorts.length; k++) {
+        var a = i - cohorts[k].i; if (a > L) continue;
+        var n = (k === cohorts.length - 1) ? cohorts[k].n / 2 : cohorts[k].aliveNow;   // a new cohort earns half a year
+        var mw = n * p.itKw / 1000 * Math.pow(1 - p.computeDegPerYr, a) * p.orbitAvail;
+        mwAvg += mw;
+        var newPrice = p.revPerMwM * Math.pow(1 - p.marketDecline, cohorts[k].i);
+        revenue += mw * newPrice * Math.pow(1 - p.priceDeflation, a) * p.utilisation * (1 - p.orbitDiscount) / 1e3;
+      }
+      var flightsYr = ssFlights + f9Flights;
+      rows.push({ year: year, launched: launched, good: good, alive: endAlive, gw: endAlive * p.itKw / 1e6, gwEffective: mwAvg / 1000,
+        ssFlights: ssFlights, f9Flights: f9Flights, ssPerDay: ssFlights / 365, f9PerDay: f9Flights / 365,
+        attemptsPerDay: flightsYr / (1 - p.scrubRate) / 365, peakDayRate: flightsYr / (365 * p.weatherAvail * flyShare), flyShare: flyShare, ssNominal: ssNominal,
+        ssFail: ssFail, expectedFailures: ssFlights * ssFail + f9Flights * p.f9Fail, ssCostM: ssCost, usdPerKg: ssUsdPerKg(p, ssCost),
+        pads: ssFlights / flyShare / padCap, binding: binding, launchCapSats: launchCapSats, factoryCap: factoryCap, chipCap: chipCap, need: need,
+        tonnes: launched * s.mass.total / 1000, propellantMt: ssFlights * p.ssPropT / 1e6,
+        capSat: launched * s.cost.total / 1e9, capPlatform: launched * s.cost.platform / 1e9, capLaunch: (ssFlights * ssCost + f9Flights * p.f9CostM) / 1e3,
+        capGround: good * p.itKw / 1000 * p.groundPerMwM / 1e3, revenue: revenue, opex: (alive + good / 2) * p.itKw / 1000 * p.orbitOpexPerMwM / 1e3 });
+    }
+    // fixed capex sized to the peak rates this campaign actually reaches, spent over the years up to the peak
+    var peak = { sats: 0, flights: 0, nominal: 0, year: YEAR0 };
+    rows.forEach(function (r) { if (r.launched > peak.sats * 1.02) { peak.sats = r.launched; peak.year = r.year; } peak.flights = Math.max(peak.flights, r.ssFlights); peak.nominal = Math.max(peak.nominal, r.ssFlights / r.flyShare); });
+    var fixed = fixedCapex(p, s, peak, padCap);
+    var rampYears = clamp(peak.year - YEAR0 + 1, 2, NYEARS), cumCash = 0, npv = 0, flows = [];
+    rows.forEach(function (r, idx) {
+      r.capFixed = (idx < 3 ? p.nreB / 3 : 0) + (idx < rampYears ? (fixed.total - p.nreB) / rampYears : 0);
+      r.contingency = p.contingency * (r.capPlatform + r.capLaunch + r.capGround + r.capFixed);
+      r.capex = r.capSat + r.capLaunch + r.capGround + r.capFixed + r.contingency;
+      r.net = r.revenue - r.opex - r.capex; cumCash += r.net; r.cum = cumCash; flows.push(r.net);
+      npv += r.net / Math.pow(1 + p.wacc, idx + 0.5);
+    });
+    function f(x) { var v = 0; for (var q = 0; q < flows.length; q++) v += flows[q] / Math.pow(1 + x, q); return v; }
+    var irr = null;
+    if (f(-0.9) * f(3) < 0) { var lo = -0.9, hi = 3; for (var z = 0; z < 80; z++) { var mid = (lo + hi) / 2; if (f(lo) * f(mid) <= 0) hi = mid; else lo = mid; } irr = (lo + hi) / 2; }
+    var tot = { capex: 0, capSat: 0, capLaunch: 0, capGround: 0, capFixed: 0, contingency: 0, revenue: 0, opex: 0, ssFlights: 0, f9Flights: 0, launched: 0, expectedFailures: 0, tonnes: 0, propellantMt: 0 };
+    var fill = { capex: 0, ssFlights: 0, f9Flights: 0, launched: 0, tonnes: 0, expectedFailures: 0, ssCostSum: 0, revenue: 0 };
+    rows.forEach(function (r) {
+      Object.keys(tot).forEach(function (kk) { tot[kk] += r[kk]; });
+      if (fullYear === null || r.year <= fullYear) { Object.keys(fill).forEach(function (kk) { if (kk !== 'ssCostSum') fill[kk] += r[kk]; }); fill.ssCostSum += r.ssFlights * r.ssCostM; }
+    });
+    var steady = rows.filter(function (r) { return fullYear !== null && r.year > fullYear; });
+    var avg = function (arr, key) { return arr.length ? arr.reduce(function (a2, r) { return a2 + r[key]; }, 0) / arr.length : null; };
+    var breakeven = null; for (var bq = 1; bq < rows.length; bq++) { if (rows[bq].cum >= 0) { breakeven = rows[bq].year; break; } }
+    var gwAt = function (y) { var r = rows[y - YEAR0]; return r ? r.gw : null; }, satsAt = function (y) { var r = rows[y - YEAR0]; return r ? r.alive : null; };
+    var firstGw = null; for (var g = 0; g < rows.length; g++) { if (rows[g].gw >= 1) { firstGw = rows[g].year; break; } }
+    return { rows: rows, sat: s, fullYear: fullYear, peakOnOrbit: peakOnOrbit, totals: tot, fill: fill, irr: irr, npv: npv, peak: peak, firstGwYear: firstGw,
+      avgSsCostM: tot.ssFlights ? rows.reduce(function (a5, r) { return a5 + r.ssFlights * r.ssCostM; }, 0) / tot.ssFlights : p.ssCost0M,
+      fillAvgSsCostM: fill.ssFlights ? fill.ssCostSum / fill.ssFlights : p.ssCost0M,
+      steadyFlightsPerDay: steady.length ? avg(steady, 'ssFlights') / 365 : null, steadyCapex: avg(steady, 'capex'), steadyRevenue: avg(steady, 'revenue'), steadyOpex: avg(steady, 'opex'),
+      peakFlightsPerDay: (peak.flights + rows.reduce(function (a7, r) { return Math.max(a7, r.f9Flights); }, 0) * 0) / 365, peakPads: rows.reduce(function (a6, r) { return Math.max(a6, r.pads); }, 0), padCap: padCap,
+      fixed: fixed, breakevenYear: breakeven, maxDrawdown: -rows.reduce(function (a4, r) { return Math.min(a4, r.cum); }, 0), last: rows[rows.length - 1],
+      satsPerSS: satsPerSS, satsPerF9: satsPerF9, gwAt: gwAt, satsAt: satsAt,
+      fixedPerMwM: fixed.total * 1000 / Math.max(1, tot.launched * p.itKw / 1000) };
+  }
+
+  /* Fixed programme capex ($B): R&D plus production and launch infrastructure sized to the campaign's peak rates. */
+  function fixedCapex(p, s, peak, padCap) {
+    var pads = Math.ceil(peak.nominal / padCap);
+    var items = [
+      { key: 'rnd', label: 'Satellite development and qualification', usdB: p.nreB },
+      { key: 'factory', label: 'Satellite factories', usdB: peak.sats * s.mass.total / 1e6 * p.factoryUsdBPerKtYr },
+      { key: 'solar', label: 'Solar cell and array plants', usdB: peak.sats * s.arrayKw / 1e6 * p.solarFabUsdBPerGwYr },
+      { key: 'pads', label: 'Launch pads and towers', usdB: pads * p.padUsdB },
+      { key: 'fleet', label: 'Starship and booster production lines', usdB: p.fleetLinesB },
+      { key: 'prop', label: 'Propellant plants (air separation, methane)', usdB: peak.flights * p.ssPropT / 1e6 * p.propPlantUsdBPerMtYr }
+    ];
+    var total = items.reduce(function (a, x) { return a + x.usdB; }, 0);
+    return { items: items, total: total, pads: pads, satsYr: peak.sats, flightsYr: peak.flights, solarGwYr: peak.sats * s.arrayKw / 1e6, ktYr: peak.sats * s.mass.total / 1e6, propMtYr: peak.flights * p.ssPropT / 1e6 };
+  }
+
+  /* ---------- 5. Launch margin ledger: how each allowance inflates the naive flight count ---------- */
+  function marginLedger(p) {
+    var s = satellite(p), L = Math.round(p.lifeYears);
+    var noMargin = Object.assign({}, p, { massMargin: 0 });
+    var s0 = satellite(noMargin);
+    var perFlightIdeal = p.ssPayloadT * 1000 / s0.mass.total;                  // no packing loss, no mass growth
+    var steps = [];
+    var n = p.nSats / perFlightIdeal; steps.push({ label: 'Ideal: mass ÷ payload', flights: n, sats: p.nSats });
+    var n2 = p.nSats / (p.ssPayloadT * 1000 / s.mass.total); steps.push({ label: 'Mass growth allowance', flights: n2, sats: p.nSats });
+    var n3 = p.nSats / Math.floor(p.ssPayloadT * 1000 * p.packing / s.mass.total); steps.push({ label: 'Packing and dispenser loss', flights: n3, sats: p.nSats });
+    var n4 = n3 / (1 - p.ssFailFloor); steps.push({ label: 'Launch failures', flights: n4, sats: p.nSats / (1 - p.ssFailFloor) });
+    var n5 = n4 / (1 - p.infantMort); steps.push({ label: 'Dead-on-arrival satellites', flights: n5, sats: p.nSats / (1 - p.ssFailFloor) / (1 - p.infantMort) });
+    // attrition during a fill of `fillYears`: random failures replaced along the way
+    var n6 = n5 * (1 + p.satFailPerYr * L / 2); steps.push({ label: 'On-orbit failures during fill', flights: n6, sats: steps[4].sats * (1 + p.satFailPerYr * L / 2) });
+    var replPerYr = n5 / L * 1;                                                // steady-state replacement
+    return { steps: steps, replacementFlightsPerYr: replPerYr, attemptsPerYr: replPerYr / (1 - p.scrubRate),
+      satsPerFlight: Math.floor(p.ssPayloadT * 1000 * p.packing / s.mass.total), satsPerF9: Math.floor(p.f9PayloadT * 1000 * p.packing / s.mass.total) };
+  }
+
+  /* ---------- 6. Sensitivity and Monte Carlo ---------- */
+  function premiumAt(p, ssCostM, fixedPerMwM) { return unitEconomics(p, ssCostM, fixedPerMwM).premium; }
+
+  /* Unit economics at an explicit launch price ($/kg) instead of a per-flight cost */
+  function unitAtUsdKg(p, usdKg, fixedPerMwM) { return unitEconomics(p, usdKg * p.ssPayloadT * 1000 * p.packing / 1e6, fixedPerMwM); }
+
+  /* One-at-a-time swings: each row moves one assumption between its favourable and unfavourable value */
+  function sensitivity(p, ranges, ssCostM, fixedPerMwM, metric) {
+    var f = metric || function (q, c) { return unitEconomics(q, c, fixedPerMwM).premium; };
+    var base = f(p, ssCostM), rows = [];
+    ranges.forEach(function (r) {
+      var a = Object.assign({}, p), b = Object.assign({}, p), ca = ssCostM, cb = ssCostM;
+      if (r.key === '__ssCost') { ca = r.lo; cb = r.hi; } else { a[r.key] = r.lo; b[r.key] = r.hi; }
+      rows.push({ key: r.key, label: r.label, lo: f(a, ca), hi: f(b, cb), loLab: r.fmt(r.lo), hiLab: r.fmt(r.hi) });
+    });
+    rows.sort(function (x, y) { return Math.abs(y.hi - y.lo) - Math.abs(x.hi - x.lo); });
+    return { base: base, rows: rows };
+  }
+
+  /* Monte Carlo on the per-MW comparison: triangular draws between the favourable, central and unfavourable values */
+  function monteCarlo(p, ranges, ssCostM, fixedPerMwM, n, seed) {
+    var rnd = mulberry32(seed || 20261204), out = [], q, c, i, j, r, lo, hi, mode;
+    for (i = 0; i < n; i++) {
+      q = Object.assign({}, p); c = ssCostM;
+      for (j = 0; j < ranges.length; j++) {
+        r = ranges[j]; lo = Math.min(r.lo, r.hi); hi = Math.max(r.lo, r.hi);
+        mode = r.key === '__ssCost' ? clamp(ssCostM, lo, hi) : clamp(p[r.key], lo, hi);
+        var v = tri(rnd(), lo, mode, hi);
+        if (r.key === '__ssCost') c = v; else q[r.key] = v;
+      }
+      var u = unitEconomics(q, c, fixedPerMwM);
+      out.push({ premium: u.premium, capex: u.orbital.capex, lcoc: u.orbital.lcoc, irr: u.orbital.irr });
+    }
+    return out;
+  }
+
+  function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function tri(u, a, c, b) { var fc = (c - a) / (b - a); return u < fc ? a + Math.sqrt(u * (b - a) * (c - a)) : b - Math.sqrt((1 - u) * (b - a) * (b - c)); }
+
+  root.ODC = { YEAR0: YEAR0, NYEARS: NYEARS, crf: crf, satellite: satellite, ssCostAt: ssCostAt, ssFailAt: ssFailAt, ssUsdPerKg: ssUsdPerKg,
+    unitEconomics: unitEconomics, unitAtUsdKg: unitAtUsdKg, sensitivity: sensitivity, monteCarlo: monteCarlo, standdownAvail: standdownAvail, campaign: campaign, fixedCapex: fixedCapex, marginLedger: marginLedger, premiumAt: premiumAt,
+    capacityProfile: capacityProfile, mulberry32: mulberry32, tri: tri };
+})(typeof module !== 'undefined' && module.exports ? module.exports : (typeof window !== 'undefined' ? window : globalThis));
+
+</script>
+<script>
+/* Scenario parameter sets. Engineering, launch and reliability values differ by scenario;
+   chip price, revenue, cost of capital and the terrestrial comparator are held equal. */
+(function (root) {
+  'use strict';
+  var market = {
+    nSats: 1e6, itKw: 120, lifeYears: 5, arrayWm2: 250, battWhKg: 180, battUsdKg: 150, ssN0: 15, ssPropT: 5250,
+    f9PayloadT: 15.5, f9CostM: 22, f9Fail: 0.003, f9StartYear: 2027, rampSpendYears: 8,
+    chipUsdKw: 27000, wacc: 0.10, revPerMwM: 13, priceDeflation: 0.05, marketDecline: 0, utilisation: 1.0,
+    terrFacilityPerMwM: 13, terrPowerPerMwM: 0, terrUsdMwh: 90, terrPue: 1.25, terrOpexPerMwM: 0.35, terrFacilityLife: 15, terrAvail: 0.97
+  };
+  var spacex = Object.assign({}, market, {
+    busLoadFrac: 0.05, pmadEff: 0.95, arrayDegPerYr: 0.01, eclipseFrac: 0.0, arrayWkg: 200,
+    radWm2: 1400, radKgM2: 3.5, loopKgPerKw: 1.0, loopUsdKw: 400, radUsdM2: 1200,
+    computeKgPerKw: 2.4, busFixedKg: 120, busFrac: 0.10, propFrac: 0.03, massMargin: 0,
+    solarUsdW: 0.5, busUsdKg: 600, busFixedUsd: 150000, aitFrac: 0.05, spaceChipPremium: 0,
+    satFailPerYr: 0.005, computeDegPerYr: 0.03, infantMort: 0.01, orbitAvail: 0.99,
+    ssPayloadT: 100, packing: 0.90, ssCost0M: 60, ssLearn: 0.72, ssCostFloorM: 6, ssFail0: 0.05, ssFailLearn: 0.65, ssFailFloor: 0.001,
+    ssStartYear: 2027, ssStartPerYr: 20, ssGrowth: 4.5, ssCapPerYr: 10000,
+    f9PerYr: 12, f9EndYear: 2028, weatherAvail: 0.90, standdownDays: 1, padFlightsPerDay: 3,
+    factoryStartYear: 2027, factoryStartPerYr: 2000, factoryGrowth: 5, factoryCapPerYr: 830000,
+    chipStartYear: 2027, chipStartGwYr: 1, chipGrowth: 4, chipCapGwYr: 100,
+    nreB: 5, factoryUsdBPerKtYr: 0.015, solarFabUsdBPerGwYr: 0.15, padUsdB: 0.5, fleetLinesB: 10, propPlantUsdBPerMtYr: 0.2,
+    groundPerMwM: 0.1, orbitOpexPerMwM: 0.10, contingency: 0, orbitDiscount: 0, scrubRate: 0.20
+  });
+  var base = Object.assign({}, market, {
+    busLoadFrac: 0.08, pmadEff: 0.92, arrayDegPerYr: 0.03, eclipseFrac: 0.03, arrayWkg: 140,
+    radWm2: 800, radKgM2: 4.5, loopKgPerKw: 1.5, loopUsdKw: 1500, radUsdM2: 3500,
+    computeKgPerKw: 5, busFixedKg: 200, busFrac: 0.12, propFrac: 0.05, massMargin: 0.10,
+    solarUsdW: 2.0, busUsdKg: 1200, busFixedUsd: 400000, aitFrac: 0.10, spaceChipPremium: 0.05,
+    satFailPerYr: 0.015, computeDegPerYr: 0.06, infantMort: 0.03, orbitAvail: 0.95,
+    ssPayloadT: 90, packing: 0.90, ssCost0M: 95, ssLearn: 0.80, ssCostFloorM: 15, ssFail0: 0.10, ssFailLearn: 0.75, ssFailFloor: 0.003,
+    ssStartYear: 2028, ssStartPerYr: 25, ssGrowth: 2.0, ssCapPerYr: 17000,
+    f9PerYr: 24, f9EndYear: 2031, weatherAvail: 0.80, standdownDays: 4, padFlightsPerDay: 1,
+    factoryStartYear: 2028, factoryStartPerYr: 1000, factoryGrowth: 2.5, factoryCapPerYr: 300000,
+    chipStartYear: 2028, chipStartGwYr: 0.3, chipGrowth: 2.5, chipCapGwYr: 30,
+    nreB: 10, factoryUsdBPerKtYr: 0.03, solarFabUsdBPerGwYr: 0.25, padUsdB: 1.0, fleetLinesB: 25, propPlantUsdBPerMtYr: 0.3,
+    groundPerMwM: 0.3, orbitOpexPerMwM: 0.30, contingency: 0.40, orbitDiscount: 0.05, scrubRate: 0.25
+  });
+  var conservative = Object.assign({}, market, {
+    busLoadFrac: 0.10, pmadEff: 0.90, arrayDegPerYr: 0.04, eclipseFrac: 0.05, arrayWkg: 100,
+    radWm2: 600, radKgM2: 7, loopKgPerKw: 2.5, loopUsdKw: 2500, radUsdM2: 6000,
+    computeKgPerKw: 7, busFixedKg: 250, busFrac: 0.16, propFrac: 0.06, massMargin: 0.15,
+    solarUsdW: 4, busUsdKg: 1500, busFixedUsd: 600000, aitFrac: 0.15, spaceChipPremium: 0.15,
+    satFailPerYr: 0.03, computeDegPerYr: 0.09, infantMort: 0.05, orbitAvail: 0.90,
+    ssPayloadT: 60, packing: 0.85, ssCost0M: 100, ssLearn: 0.87, ssCostFloorM: 35, ssFail0: 0.15, ssFailLearn: 0.85, ssFailFloor: 0.015,
+    ssStartYear: 2029, ssStartPerYr: 15, ssGrowth: 1.7, ssCapPerYr: 4000,
+    f9PerYr: 24, f9EndYear: 2033, weatherAvail: 0.70, standdownDays: 7, padFlightsPerDay: 0.5,
+    factoryStartYear: 2029, factoryStartPerYr: 500, factoryGrowth: 2, factoryCapPerYr: 120000,
+    chipStartYear: 2029, chipStartGwYr: 0.2, chipGrowth: 2, chipCapGwYr: 10,
+    nreB: 20, factoryUsdBPerKtYr: 0.06, solarFabUsdBPerGwYr: 0.40, padUsdB: 1.5, fleetLinesB: 40, propPlantUsdBPerMtYr: 0.5,
+    groundPerMwM: 0.8, orbitOpexPerMwM: 0.60, contingency: 0.75, orbitDiscount: 0.15, scrubRate: 0.35
+  });
+  root.ODC_PARAMS = { spacex: spacex, base: base, conservative: conservative,
+    names: { spacex: 'SpaceX stated targets', base: 'Engineering base case', conservative: 'Conservative' } };
+})(typeof module !== 'undefined' && module.exports ? module.exports : (typeof window !== 'undefined' ? window : globalThis));
+
+</script>
+<script>
+/* Small SVG chart kit for the report. Marks follow one spec: thin bars, 4px rounded data ends,
+   2px surface gaps, hairline grid, one shared tooltip, a table twin for every chart. */
+(function (root) {
+  'use strict';
+  var NS = 'http://www.w3.org/2000/svg';
+  function S(tag, attrs, parent, text) {
+    var e = document.createElementNS(NS, tag);
+    if (attrs) for (var k in attrs) if (attrs[k] !== null && attrs[k] !== undefined) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function H(tag, attrs, parent, text) {
+    var e = document.createElement(tag);
+    if (attrs) for (var k in attrs) { if (k === 'class') e.className = attrs[k]; else e.setAttribute(k, attrs[k]); }
+    if (text !== undefined) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); }
+  function cssVar(name) { return 'var(--' + name + ')'; }
+
+  /* ----- number formats ----- */
+  function sig(x, n) { if (x === 0) return '0'; var d = Math.max(0, n - 1 - Math.floor(Math.log10(Math.abs(x)))); return x.toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: 0 }); }
+  var F = {
+    int: function (x) { return Math.round(x).toLocaleString('en-US'); },
+    sig: sig,
+    one: function (x) { return x.toLocaleString('en-US', { maximumFractionDigits: 1, minimumFractionDigits: 1 }); },
+    compact: function (x) { var a = Math.abs(x); if (a >= 1e9) return sig(x / 1e9, 3) + 'B'; if (a >= 1e6) return sig(x / 1e6, 3) + 'M'; if (a >= 1e4) return sig(x / 1e3, 3) + 'K'; return sig(x, 3); },
+    usdM: function (x) { var a = Math.abs(x); if (a >= 1e6) return '$' + sig(x / 1e6, 3) + 'T'; if (a >= 1e3) return '$' + sig(x / 1e3, 3) + 'B'; return '$' + sig(x, 3) + 'M'; },
+    usdB: function (x) { var a = Math.abs(x); var s = x < 0 ? '−' : ''; if (a >= 1e3) return s + '$' + sig(a / 1e3, 3) + 'T'; if (a >= 1) return s + '$' + sig(a, 3) + 'B'; return s + '$' + sig(a * 1e3, 3) + 'M'; },
+    pct: function (x) { return (x * 100).toLocaleString('en-US', { maximumFractionDigits: Math.abs(x) < 0.1 ? 1 : 0 }) + '%'; },
+    spct: function (x) { var a = Math.abs(x * 100); if (a < 0.05) return '0%'; return (x >= 0 ? '+' : '−') + a.toLocaleString('en-US', { maximumFractionDigits: a < 10 ? 1 : 0 }) + '%'; },
+    ticks: function (ticks) { var step = ticks.length > 1 ? Math.abs(ticks[1] - ticks[0]) : 1, d = step >= 1 ? 0 : (step >= 0.1 ? 1 : 2); return function (t) { return t.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }); }; }
+  };
+
+  function niceTicks(max, target) {
+    if (!(max > 0)) return [0, 1];
+    var raw = max / (target || 4), mag = Math.pow(10, Math.floor(Math.log10(raw))), n = raw / mag;
+    var step = (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * mag, out = [];
+    for (var v = 0; v <= max + step * 0.999; v += step) out.push(+v.toPrecision(12));
+    return out;
+  }
+
+  /* ----- one shared tooltip ----- */
+  var tip = null;
+  function ensureTip() {
+    if (tip) return tip;
+    tip = H('div', { class: 'viz-tip', role: 'status', 'aria-live': 'polite' }, document.body);
+    return tip;
+  }
+  function showTip(evt, title, rows, note) {
+    var t = ensureTip(); clear(t);
+    if (title) H('div', { class: 'viz-tip-title' }, t, title);
+    (rows || []).forEach(function (r) {
+      var row = H('div', { class: 'viz-tip-row' }, t);
+      if (r.color) { var k = H('span', { class: 'viz-tip-key' }, row); k.style.background = r.color; }
+      H('span', { class: 'viz-tip-val' }, row, r.value);
+      H('span', { class: 'viz-tip-lab' }, row, r.label);
+    });
+    if (note) H('div', { class: 'viz-tip-note' }, t, note);
+    t.style.display = 'block';
+    var x = evt.clientX, y = evt.clientY;
+    if (x === undefined || (x === 0 && y === 0)) { var b = evt.target.getBoundingClientRect(); x = b.left + b.width / 2; y = b.top; }
+    var w = t.offsetWidth, h = t.offsetHeight, vw = document.documentElement.clientWidth;
+    var left = x + 14; if (left + w > vw - 8) left = Math.max(8, x - w - 14);
+    var top = y - h - 12; if (top < 8) top = y + 16;
+    t.style.left = left + 'px'; t.style.top = top + 'px';
+  }
+  function hideTip() { if (tip) tip.style.display = 'none'; }
+  function bindTip(node, fn) {
+    node.addEventListener('pointermove', function (e) { var d = fn(e); showTip(e, d.title, d.rows, d.note); });
+    node.addEventListener('pointerleave', hideTip);
+    node.addEventListener('focus', function (e) { var d = fn(e); showTip(e, d.title, d.rows, d.note); });
+    node.addEventListener('blur', hideTip);
+  }
+
+  /* ----- legend and table twin ----- */
+  function legend(host, series, kind) {
+    clear(host);
+    series.forEach(function (s) {
+      var item = H('span', { class: 'viz-leg-item' }, host);
+      var sw = H('span', { class: 'viz-leg-sw' + (kind === 'line' ? ' is-line' : '') }, item); sw.style.background = s.color;
+      H('span', null, item, s.label);
+    });
+  }
+  function table(host, head, rows, caption) {
+    clear(host);
+    var wrap = H('div', { class: 'viz-table-scroll' }, host), t = H('table', { class: 'viz-table' }, wrap);
+    if (caption) H('caption', null, t, caption);
+    var tr = H('tr', null, H('thead', null, t));
+    head.forEach(function (h, i) { H('th', { scope: 'col', class: i ? 'num' : '' }, tr, h); });
+    var tb = H('tbody', null, t);
+    rows.forEach(function (r) { var row = H('tr', null, tb); r.forEach(function (c, i) { H(i ? 'td' : 'th', i ? { class: 'num' } : { scope: 'row' }, row, String(c)); }); });
+  }
+
+  function width(el) { return Math.max(280, Math.floor(el.clientWidth || el.getBoundingClientRect().width || 640)); }
+
+  function hbarPath(x, y, w, h, roundEnd) {            // square at the baseline, 4px radius at the data end
+    var r = roundEnd ? Math.min(4, w, h / 2) : 0;
+    return 'M' + x + ',' + y + 'h' + (w - r) + (r ? 'a' + r + ',' + r + ' 0 0 1 ' + r + ',' + r : '') + 'v' + (h - 2 * r) + (r ? 'a' + r + ',' + r + ' 0 0 1 ' + (-r) + ',' + r : '') + 'h' + (-(w - r)) + 'z';
+  }
+  function colPath(x, y, w, h, roundTop) {
+    var r = roundTop ? Math.min(4, h, w / 2) : 0;
+    return 'M' + x + ',' + (y + h) + 'v' + (-(h - r)) + (r ? 'a' + r + ',' + r + ' 0 0 1 ' + r + ',' + (-r) : '') + 'h' + (w - 2 * r) + (r ? 'a' + r + ',' + r + ' 0 0 1 ' + r + ',' + r : '') + 'v' + (h - r) + 'z';
+  }
+
+  /* ----- horizontal stacked bars, label above each bar ----- */
+  function hstack(el, cfg) {
+    clear(el);
+    var W = width(el), padR = cfg.padRight || 86, rowH = cfg.rowH || 46, barH = 16, top = 6, axisH = 22;
+    var max = cfg.max || Math.max.apply(null, cfg.rows.map(function (r) { return cfg.series.reduce(function (a, s) { return a + (r.values[s.key] || 0); }, 0); }));
+    var ticks = niceTicks(max, W < 520 ? 3 : 5), xMax = ticks[ticks.length - 1], plotW = W - padR - 2;
+    var Hh = top + cfg.rows.length * rowH + axisH;
+    var svg = S('svg', { viewBox: '0 0 ' + W + ' ' + Hh, width: '100%', height: Hh, role: 'img', 'aria-label': cfg.aria || '' }, el);
+    var x = function (v) { return 2 + v / xMax * plotW; };
+    ticks.forEach(function (t) {
+      S('line', { x1: x(t), x2: x(t), y1: top, y2: Hh - axisH, class: t === 0 ? 'viz-base' : 'viz-grid' }, svg);
+      S('text', { x: x(t), y: Hh - 6, class: 'viz-tick', 'text-anchor': t === 0 ? 'start' : 'middle' }, svg, cfg.tickFmt ? cfg.tickFmt(t) : F.sig(t, 3));
+    });
+    cfg.rows.forEach(function (r, i) {
+      var y0 = top + i * rowH;
+      var lab = S('text', { x: 2, y: y0 + 14, class: 'viz-rowlab' + (r.strong ? ' is-strong' : '') }, svg, r.label);
+      if (r.sub) S('tspan', { class: 'viz-rowsub', dx: 8 }, lab, r.sub);
+      var cx = 0, total = 0, live = cfg.series.filter(function (s) { return (r.values[s.key] || 0) > 0; });
+      live.forEach(function (s, j) {
+        var v = r.values[s.key], x0 = x(cx), w = Math.max(1, x(cx + v) - x0 - (j < live.length - 1 ? 2 : 0));
+        var p = S('path', { d: hbarPath(x0, y0 + 22, w, barH, j === live.length - 1), fill: s.color, class: 'viz-mark', tabindex: 0 }, svg);
+        (function (s2, v2, r2) { bindTip(p, function () { return { title: r2.label, rows: [{ color: s2.color, value: cfg.fmt(v2), label: s2.label }], note: 'Total ' + cfg.fmt(cfg.series.reduce(function (a, q) { return a + (r2.values[q.key] || 0); }, 0)) }; }); })(s, v, r);
+        cx += v; total += v;
+      });
+      S('text', { x: x(total) + 6, y: y0 + 22 + barH / 2 + 4, class: 'viz-val' }, svg, cfg.fmt(total));
+    });
+    if (cfg.legendEl) legend(cfg.legendEl, cfg.series);
+    if (cfg.tableEl) table(cfg.tableEl, [cfg.rowHead || ''].concat(cfg.series.map(function (s) { return s.label; })).concat(['Total']),
+      cfg.rows.map(function (r) { var tot = 0; return [r.label + (r.sub ? ' ' + r.sub : '')].concat(cfg.series.map(function (s) { var v = r.values[s.key] || 0; tot += v; return cfg.fmt(v); })).concat([cfg.fmt(tot)]); }));
+  }
+
+  /* ----- single-series horizontal bars (ledgers, rankings) ----- */
+  function hbars(el, cfg) {
+    clear(el);
+    var W = width(el), padR = cfg.padRight || 120, rowH = 44, barH = 14, top = 4, axisH = 22;
+    var max = cfg.max || Math.max.apply(null, cfg.rows.map(function (r) { return r.value; }));
+    var ticks = niceTicks(max, W < 520 ? 3 : 5), xMax = ticks[ticks.length - 1], plotW = W - padR - 2;
+    var Hh = top + cfg.rows.length * rowH + axisH;
+    var svg = S('svg', { viewBox: '0 0 ' + W + ' ' + Hh, width: '100%', height: Hh, role: 'img', 'aria-label': cfg.aria || '' }, el);
+    var x = function (v) { return 2 + v / xMax * plotW; };
+    ticks.forEach(function (t) {
+      S('line', { x1: x(t), x2: x(t), y1: top, y2: Hh - axisH, class: t === 0 ? 'viz-base' : 'viz-grid' }, svg);
+      S('text', { x: x(t), y: Hh - 6, class: 'viz-tick', 'text-anchor': t === 0 ? 'start' : 'middle' }, svg, cfg.tickFmt ? cfg.tickFmt(t) : F.compact(t));
+    });
+    cfg.rows.forEach(function (r, i) {
+      var y0 = top + i * rowH;
+      S('text', { x: 2, y: y0 + 14, class: 'viz-rowlab' }, svg, r.label);
+      var w = Math.max(1, x(r.value) - 2);
+      var p = S('path', { d: hbarPath(2, y0 + 21, w, barH, true), fill: r.color || cfg.color, class: 'viz-mark', tabindex: 0 }, svg);
+      (function (r2) { bindTip(p, function () { return { title: r2.label, rows: [{ color: r2.color || cfg.color, value: cfg.fmt(r2.value), label: cfg.unit || '' }], note: r2.note }; }); })(r);
+      S('text', { x: x(r.value) + 6, y: y0 + 21 + barH / 2 + 4, class: 'viz-val' }, svg, cfg.fmt(r.value) + (r.delta ? '  ' + r.delta : ''));
+    });
+    if (cfg.tableEl) table(cfg.tableEl, [cfg.rowHead || '', cfg.unit || 'Value'], cfg.rows.map(function (r) { return [r.label, cfg.fmt(r.value)]; }));
+  }
+
+  /* ----- stacked columns over years, optional step line on the same axis ----- */
+  function columns(el, cfg) {
+    clear(el);
+    var W = width(el), Hh = cfg.height || 300, m = { l: 46, r: 14, t: (cfg.marks && cfg.marks.length) ? 26 : 12, b: 28 };
+    var n = cfg.x.length, plotW = W - m.l - m.r, plotH = Hh - m.t - m.b;
+    var totals = cfg.x.map(function (_, i) { return cfg.series.reduce(function (a, s) { return a + (s.values[i] || 0); }, 0); });
+    var max = Math.max.apply(null, totals.concat(cfg.line ? cfg.line.values : [0]).concat([cfg.minMax || 0]));
+    var ticks = niceTicks(max, 4), yMax = ticks[ticks.length - 1], tf = cfg.tickFmt || F.ticks(ticks);
+    var svg = S('svg', { viewBox: '0 0 ' + W + ' ' + Hh, width: '100%', height: Hh, role: 'img', 'aria-label': cfg.aria || '' }, el);
+    var y = function (v) { return m.t + plotH - v / yMax * plotH; }, band = plotW / n, bw = Math.min(24, Math.max(3, band - 4));
+    ticks.forEach(function (t) {
+      S('line', { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), class: t === 0 ? 'viz-base' : 'viz-grid' }, svg);
+      S('text', { x: m.l - 6, y: y(t) + 4, class: 'viz-tick', 'text-anchor': 'end' }, svg, tf(t));
+    });
+    var every = Math.ceil(n / Math.max(3, Math.floor(plotW / 54)));
+    cfg.x.forEach(function (lab, i) {
+      var cx = m.l + band * i + band / 2;
+      if (i % every === 0) S('text', { x: cx, y: Hh - 8, class: 'viz-tick', 'text-anchor': 'middle' }, svg, lab);
+      var acc = 0, live = cfg.series.filter(function (s) { return (s.values[i] || 0) > 0; });
+      live.forEach(function (s, j) {
+        var v = s.values[i], yTop = y(acc + v), h = Math.max(1, y(acc) - yTop - (j > 0 ? 2 : 0));
+        S('path', { d: colPath(cx - bw / 2, yTop, bw, h, j === live.length - 1), fill: s.color }, svg);
+        acc += v;
+      });
+    });
+    if (cfg.line) {
+      var d = ''; cfg.line.values.forEach(function (v, i) { var x0 = m.l + band * i, x1 = x0 + band; d += (i ? 'L' : 'M') + x0 + ',' + y(v) + 'L' + x1 + ',' + y(v); });
+      S('path', { d: d, class: 'viz-line', stroke: cfg.line.color, fill: 'none' }, svg);
+    }
+    (cfg.marks || []).forEach(function (mk) {
+      var i = cfg.x.indexOf(mk.x); if (i < 0) return; var cx = m.l + band * i + band / 2;
+      S('line', { x1: cx, x2: cx, y1: m.t - 10, y2: m.t + plotH, class: 'viz-ref' }, svg);
+      S('text', { x: cx > W - 170 ? cx - 5 : cx + 5, y: m.t - 12, class: 'viz-note', 'text-anchor': cx > W - 170 ? 'end' : 'start' }, svg, mk.label);
+    });
+    var hair = S('line', { y1: m.t, y2: m.t + plotH, class: 'viz-hair', visibility: 'hidden' }, svg);
+    var hit = S('rect', { x: m.l, y: m.t, width: plotW, height: plotH, fill: 'transparent', tabindex: 0, class: 'viz-hit' }, svg), kb = 0;
+    function at(i, e) {
+      var cx = m.l + band * i + band / 2; hair.setAttribute('x1', cx); hair.setAttribute('x2', cx); hair.setAttribute('visibility', 'visible');
+      var rows = cfg.series.map(function (s) { return { color: s.color, value: cfg.fmt(s.values[i] || 0), label: s.label }; });
+      if (cfg.line) rows.push({ color: cfg.line.color, value: cfg.fmt(cfg.line.values[i]), label: cfg.line.label });
+      if (cfg.series.length > 1) rows.push({ value: cfg.fmt(totals[i]), label: 'Total' });
+      var b = svg.getBoundingClientRect(), fake = e && e.clientX !== undefined ? e : { clientX: b.left + cx / W * b.width, clientY: b.top + 30, target: hit };
+      showTip(fake, String(cfg.x[i]), rows, cfg.noteAt ? cfg.noteAt(i) : null);
+    }
+    hit.addEventListener('pointermove', function (e) { var b = svg.getBoundingClientRect(), px = (e.clientX - b.left) / b.width * W; at(Math.max(0, Math.min(n - 1, Math.floor((px - m.l) / band))), e); });
+    hit.addEventListener('pointerleave', function () { hideTip(); hair.setAttribute('visibility', 'hidden'); });
+    hit.addEventListener('focus', function () { at(kb); });
+    hit.addEventListener('blur', function () { hideTip(); hair.setAttribute('visibility', 'hidden'); });
+    hit.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') { kb = Math.min(n - 1, kb + 1); at(kb); e.preventDefault(); } if (e.key === 'ArrowLeft') { kb = Math.max(0, kb - 1); at(kb); e.preventDefault(); } });
+    var leg = cfg.series.slice(); if (cfg.legendEl) { legend(cfg.legendEl, leg); if (cfg.line) { var it = H('span', { class: 'viz-leg-item' }, cfg.legendEl); var sw = H('span', { class: 'viz-leg-sw is-line' }, it); sw.style.background = cfg.line.color; H('span', null, it, cfg.line.label); } }
+    if (cfg.tableEl) table(cfg.tableEl, ['Year'].concat(cfg.series.map(function (s) { return s.label; })).concat(cfg.line ? [cfg.line.label] : []),
+      cfg.x.map(function (lab, i) { return [lab].concat(cfg.series.map(function (s) { return cfg.fmt(s.values[i] || 0); })).concat(cfg.line ? [cfg.fmt(cfg.line.values[i])] : []); }));
+  }
+
+  /* ----- multi-series lines with crosshair ----- */
+  function lines(el, cfg) {
+    clear(el);
+    var W = width(el), Hh = cfg.height || 300, m = { l: 50, r: cfg.endLabels === false ? 14 : 112, t: 12, b: 28 };
+    if (W < 520) m.r = 14;
+    var n = cfg.x.length, plotW = W - m.l - m.r, plotH = Hh - m.t - m.b;
+    var all = []; cfg.series.forEach(function (s) { s.values.forEach(function (v) { if (v !== null && isFinite(v)) all.push(v); }); });
+    var lo = Math.min(0, Math.min.apply(null, all)), hi = Math.max.apply(null, all.concat([cfg.minMax || 0]));
+    var ticksP = niceTicks(hi, 4), ticksN = lo < 0 ? niceTicks(-lo, 3).map(function (v) { return -v; }).reverse() : [0];
+    var step = ticksP.length > 1 ? ticksP[1] : 1; if (lo < 0) { ticksN = []; for (var v0 = -Math.ceil(-lo / step) * step; v0 < 0; v0 += step) ticksN.push(v0); }
+    var ticks = ticksN.filter(function (v) { return v < 0; }).concat(ticksP), yMin = ticks[0], yMax = ticks[ticks.length - 1];
+    var svg = S('svg', { viewBox: '0 0 ' + W + ' ' + Hh, width: '100%', height: Hh, role: 'img', 'aria-label': cfg.aria || '' }, el);
+    var y = function (v) { return m.t + plotH - (v - yMin) / (yMax - yMin) * plotH; }, x = function (i) { return m.l + (n === 1 ? plotW / 2 : i / (n - 1) * plotW); };
+    ticks.forEach(function (t) {
+      S('line', { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), class: t === 0 ? 'viz-base' : 'viz-grid' }, svg);
+      S('text', { x: m.l - 6, y: y(t) + 4, class: 'viz-tick', 'text-anchor': 'end' }, svg, cfg.tickFmt ? cfg.tickFmt(t) : F.compact(t));
+    });
+    var every = Math.ceil(n / Math.max(3, Math.floor(plotW / 54)));
+    cfg.x.forEach(function (lab, i) { if (i % every === 0) S('text', { x: x(i), y: Hh - 8, class: 'viz-tick', 'text-anchor': 'middle' }, svg, lab); });
+    (cfg.refs || []).forEach(function (rf) {
+      S('line', { x1: m.l, x2: W - m.r, y1: y(rf.value), y2: y(rf.value), class: 'viz-ref' }, svg);
+      S('text', { x: m.l + 6, y: y(rf.value) - 5, class: 'viz-note' }, svg, rf.label);
+    });
+    var ends = [];
+    cfg.series.forEach(function (s) {
+      var d = '', started = false, lastI = -1;
+      s.values.forEach(function (v, i) { if (v === null || !isFinite(v)) return; d += (started ? 'L' : 'M') + x(i) + ',' + y(v); started = true; lastI = i; });
+      if (s.area) S('path', { d: d + 'L' + x(lastI) + ',' + y(0) + 'L' + x(0) + ',' + y(0) + 'Z', fill: s.color, opacity: 0.10 }, svg);
+      S('path', { d: d, class: 'viz-line', stroke: s.color, fill: 'none' }, svg);
+      if (lastI >= 0) { S('circle', { cx: x(lastI), cy: y(s.values[lastI]), r: 4, fill: s.color, class: 'viz-dot' }, svg); ends.push({ s: s, y: y(s.values[lastI]), v: s.values[lastI] }); }
+    });
+    if (m.r > 20 && cfg.series.length <= 4) {
+      ends.sort(function (a, b) { return a.y - b.y; });
+      for (var q = 1; q < ends.length; q++) if (ends[q].y - ends[q - 1].y < 14) ends[q].y = ends[q - 1].y + 14;
+      ends.forEach(function (e) { S('text', { x: W - m.r + 9, y: e.y + 4, class: 'viz-val' }, svg, (cfg.endFmt || cfg.fmt)(e.v)); });
+    }
+    var hair = S('line', { y1: m.t, y2: m.t + plotH, class: 'viz-hair', visibility: 'hidden' }, svg);
+    var hit = S('rect', { x: m.l, y: m.t, width: plotW, height: plotH, fill: 'transparent', tabindex: 0, class: 'viz-hit' }, svg), kb = n - 1;
+    function at(i, e) {
+      hair.setAttribute('x1', x(i)); hair.setAttribute('x2', x(i)); hair.setAttribute('visibility', 'visible');
+      var rows = cfg.series.map(function (s) { return { color: s.color, value: s.values[i] === null ? 'n/a' : cfg.fmt(s.values[i]), label: s.label }; });
+      var b = svg.getBoundingClientRect(), fake = e && e.clientX !== undefined ? e : { clientX: b.left + x(i) / W * b.width, clientY: b.top + 30, target: hit };
+      showTip(fake, String(cfg.x[i]), rows, cfg.noteAt ? cfg.noteAt(i) : null);
+    }
+    hit.addEventListener('pointermove', function (e) { var b = svg.getBoundingClientRect(), px = (e.clientX - b.left) / b.width * W; at(Math.max(0, Math.min(n - 1, Math.round((px - m.l) / plotW * (n - 1)))), e); });
+    hit.addEventListener('pointerleave', function () { hideTip(); hair.setAttribute('visibility', 'hidden'); });
+    hit.addEventListener('focus', function () { at(kb); });
+    hit.addEventListener('blur', function () { hideTip(); hair.setAttribute('visibility', 'hidden'); });
+    hit.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') { kb = Math.min(n - 1, kb + 1); at(kb); e.preventDefault(); } if (e.key === 'ArrowLeft') { kb = Math.max(0, kb - 1); at(kb); e.preventDefault(); } });
+    if (cfg.legendEl) legend(cfg.legendEl, cfg.series, 'line');
+    if (cfg.tableEl) table(cfg.tableEl, ['Year'].concat(cfg.series.map(function (s) { return s.label; })), cfg.x.map(function (lab, i) { return [lab].concat(cfg.series.map(function (s) { return s.values[i] === null ? 'n/a' : cfg.fmt(s.values[i]); })); }));
+  }
+
+  /* ----- Gantt ----- */
+  function gantt(el, cfg) {
+    clear(el);
+    var W = width(el), wide = W >= 760, labW = wide ? 250 : 0, rowH = wide ? 24 : 38, groupH = 28, top = 26, m = { r: 12 };
+    var rows = []; cfg.groups.forEach(function (g) { rows.push({ group: g }); g.items.forEach(function (it) { rows.push({ item: it, group: g }); }); });
+    var Hh = top + rows.reduce(function (a, r) { return a + (r.item ? rowH : groupH); }, 0) + 8;
+    var svg = S('svg', { viewBox: '0 0 ' + W + ' ' + Hh, width: '100%', height: Hh, role: 'img', 'aria-label': cfg.aria || '' }, el);
+    var x0 = labW + 2, plotW = W - x0 - m.r, t0 = cfg.from, t1 = cfg.to, x = function (t) { return x0 + (t - t0) / (t1 - t0) * plotW; };
+    var stepY = plotW / (t1 - t0) < 34 ? 2 : 1;
+    for (var yv = Math.ceil(t0); yv <= t1; yv++) {
+      S('line', { x1: x(yv), x2: x(yv), y1: top - 4, y2: Hh - 4, class: 'viz-grid' }, svg);
+      if ((yv - Math.ceil(t0)) % stepY === 0 && yv < t1) S('text', { x: x(yv) + 3, y: 14, class: 'viz-tick' }, svg, String(yv));
+    }
+    var yy = top;
+    rows.forEach(function (r) {
+      if (!r.item) { S('text', { x: 2, y: yy + 19, class: 'viz-group' }, svg, r.group.label); S('line', { x1: 0, x2: W, y1: yy + 25, y2: yy + 25, class: 'viz-grid' }, svg); yy += groupH; return; }
+      var it = r.item, by = wide ? yy + 6 : yy + 20, bh = 12;
+      S('text', { x: wide ? 2 : x0, y: wide ? yy + 16 : yy + 13, class: 'viz-rowlab is-small' }, svg, it.label);
+      var node;
+      if (it.milestone) {
+        var cx = x(it.start), cy = by + bh / 2;
+        node = S('path', { d: 'M' + cx + ',' + (cy - 7) + 'l7,7l-7,7l-7,-7z', fill: r.group.color, class: 'viz-mark viz-ms', tabindex: 0 }, svg);
+      } else {
+        var xs = x(Math.max(t0, it.start)), xe = x(Math.min(t1, it.end));
+        node = S('rect', { x: xs, y: by, width: Math.max(3, xe - xs), height: bh, rx: 3, fill: r.group.color, opacity: it.done ? 0.45 : 1, class: 'viz-mark', tabindex: 0 }, svg);
+        if (it.slipTo) S('rect', { x: xe + 2, y: by + 3, width: Math.max(2, x(Math.min(t1, it.slipTo)) - xe - 2), height: bh - 6, rx: 2, fill: r.group.color, opacity: 0.3 }, svg);
+      }
+      (function (it2, g2) { bindTip(node, function () { return { title: it2.label, rows: [{ color: g2.color, value: it2.milestone ? cfg.fmtT(it2.start) : cfg.fmtT(it2.start) + ' to ' + cfg.fmtT(it2.end), label: it2.milestone ? 'milestone' : (Math.round((it2.end - it2.start) * 12) + ' months') }].concat(it2.slipTo ? [{ value: cfg.fmtT(it2.slipTo), label: 'with schedule margin' }] : []), note: it2.note }; }); })(it, r.group);
+      yy += rowH;
+    });
+    if (cfg.now) { S('line', { x1: x(cfg.now), x2: x(cfg.now), y1: top - 6, y2: Hh - 4, class: 'viz-now' }, svg); S('text', { x: x(cfg.now) + 4, y: top + 4, class: 'viz-note' }, svg, cfg.nowLabel || 'Today'); }
+    if (cfg.legendEl) legend(cfg.legendEl, cfg.groups.map(function (g) { return { label: g.label, color: g.color }; }));
+    if (cfg.tableEl) {
+      var tr = []; cfg.groups.forEach(function (g) { g.items.forEach(function (it) { tr.push([it.label, g.label, cfg.fmtT(it.start), it.milestone ? 'milestone' : cfg.fmtT(it.end), it.slipTo ? cfg.fmtT(it.slipTo) : '', it.note || '']); }); });
+      table(cfg.tableEl, ['Item', 'Track', 'Start', 'Finish', 'With margin', 'Basis'], tr);
+    }
+  }
+
+  /* ----- heatmap with a diverging scale ----- */
+  function heat(el, cfg) {
+    clear(el);
+    var W = width(el), m = { l: 52, r: 14, t: 10, b: 40 }, nx = cfg.xs.length, ny = cfg.ys.length;
+    var plotW = W - m.l - m.r, cw = plotW / nx, ch = Math.max(14, Math.min(26, cw * 0.8)), plotH = ch * ny, Hh = m.t + plotH + m.b;
+    var svg = S('svg', { viewBox: '0 0 ' + W + ' ' + Hh, width: '100%', height: Hh, role: 'img', 'aria-label': cfg.aria || '' }, el);
+    cfg.ys.forEach(function (yv, j) {
+      cfg.xs.forEach(function (xv, i) {
+        var v = cfg.f(xv, yv), c = S('rect', { x: m.l + i * cw + 1, y: m.t + (ny - 1 - j) * ch + 1, width: cw - 2, height: ch - 2, rx: 2, fill: cfg.color(v), class: 'viz-cell', tabindex: -1 }, svg);
+        (function (xv2, yv2, v2) { bindTip(c, function () { return cfg.tip(xv2, yv2, v2); }); })(xv, yv, v);
+      });
+      if (j % Math.ceil(ny / 8) === 0) S('text', { x: m.l - 6, y: m.t + (ny - 1 - j) * ch + ch / 2 + 4, class: 'viz-tick', 'text-anchor': 'end' }, svg, cfg.yFmt(yv));
+    });
+    var every = Math.ceil(nx / Math.max(4, Math.floor(plotW / 62)));
+    cfg.xs.forEach(function (xv, i) { if (i % every === 0) S('text', { x: m.l + i * cw + cw / 2, y: m.t + plotH + 15, class: 'viz-tick', 'text-anchor': 'middle' }, svg, cfg.xFmt(xv)); });
+    S('text', { x: m.l + plotW / 2, y: Hh - 6, class: 'viz-axis', 'text-anchor': 'middle' }, svg, cfg.xLabel);
+    S('text', { x: 12, y: m.t + plotH / 2, class: 'viz-axis', 'text-anchor': 'middle', transform: 'rotate(-90 12 ' + (m.t + plotH / 2) + ')' }, svg, cfg.yLabel);
+    (cfg.markers || []).forEach(function (mk) {
+      var fx = cfg.xPos(mk.x), fy = cfg.yPos(mk.y); if (fx < 0 || fx > 1 || fy < 0 || fy > 1) return;
+      var px = m.l + fx * plotW, py = m.t + (1 - fy) * plotH;
+      S('circle', { cx: px, cy: py, r: 6, class: 'viz-marker' }, svg);
+      S('text', { x: px + (fx > 0.7 ? -10 : 10), y: py + 4, class: 'viz-marker-lab', 'text-anchor': fx > 0.7 ? 'end' : 'start' }, svg, mk.label);
+    });
+    if (cfg.tableEl) table(cfg.tableEl, [cfg.yLabel + ' \\ ' + cfg.xLabel].concat(cfg.xs.filter(function (_, i) { return i % 2 === 0; }).map(cfg.xFmt)),
+      cfg.ys.filter(function (_, j) { return j % 2 === 0; }).slice().reverse().map(function (yv) { return [cfg.yFmt(yv)].concat(cfg.xs.filter(function (_, i) { return i % 2 === 0; }).map(function (xv) { return cfg.cellFmt(cfg.f(xv, yv)); })); }));
+  }
+
+  /* ----- tornado: low/high swing around a base value ----- */
+  function tornado(el, cfg) {
+    clear(el);
+    var W = width(el), rowH = 42, top = 6, axisH = 24, padL = 8, padR = 8;
+    var lo = Math.min.apply(null, cfg.rows.map(function (r) { return Math.min(r.lo, r.hi); }).concat([cfg.base])), hi = Math.max.apply(null, cfg.rows.map(function (r) { return Math.max(r.lo, r.hi); }).concat([cfg.base]));
+    var span = hi - lo || 1; lo -= span * 0.16; hi += span * 0.16;
+    var Hh = top + cfg.rows.length * rowH + axisH, x = function (v) { return padL + (v - lo) / (hi - lo) * (W - padL - padR); };
+    var svg = S('svg', { viewBox: '0 0 ' + W + ' ' + Hh, width: '100%', height: Hh, role: 'img', 'aria-label': cfg.aria || '' }, el);
+    S('line', { x1: x(cfg.base), x2: x(cfg.base), y1: top, y2: Hh - axisH, class: 'viz-base' }, svg);
+    S('text', { x: x(cfg.base), y: Hh - 7, class: 'viz-tick', 'text-anchor': 'middle' }, svg, 'Selected case ' + cfg.fmt(cfg.base));
+    if (cfg.zero !== undefined && cfg.zero > lo && cfg.zero < hi) { S('line', { x1: x(cfg.zero), x2: x(cfg.zero), y1: top, y2: Hh - axisH, class: 'viz-ref' }, svg); S('text', { x: x(cfg.zero), y: Hh - 7, class: 'viz-tick', 'text-anchor': 'middle' }, svg, cfg.zeroLabel); }
+    cfg.rows.forEach(function (r, i) {
+      var y0 = top + i * rowH;
+      S('text', { x: padL, y: y0 + 14, class: 'viz-rowlab is-small' }, svg, r.label);
+      [['lo', r.lo, r.loLab], ['hi', r.hi, r.hiLab]].forEach(function (d) {
+        var v = d[1], a = x(Math.min(v, cfg.base)), b = x(Math.max(v, cfg.base)), better = v < cfg.base;
+        if (b - a < 0.5) return;
+        var gap = better ? [a, b - 1] : [a + 1, b];
+        var p = S('rect', { x: gap[0], y: y0 + 21, width: Math.max(1, gap[1] - gap[0]), height: 12, rx: 3, fill: better ? cfg.goodColor : cfg.badColor, class: 'viz-mark', tabindex: 0 }, svg);
+        (function (r2, d2, v2) { bindTip(p, function () { return { title: r2.label, rows: [{ color: v2 < cfg.base ? cfg.goodColor : cfg.badColor, value: cfg.fmt(v2), label: 'at ' + d2[2] }] }; }); })(r, d, v);
+        S('text', { x: better ? a - 5 : b + 5, y: y0 + 31, class: 'viz-val is-small', 'text-anchor': better ? 'end' : 'start' }, svg, cfg.fmt(v));
+      });
+    });
+    if (cfg.tableEl) table(cfg.tableEl, ['Assumption', 'Favourable value', 'Result', 'Unfavourable value', 'Result'], cfg.rows.map(function (r) { var f = r.lo < r.hi; return [r.label, f ? r.loLab : r.hiLab, cfg.fmt(Math.min(r.lo, r.hi)), f ? r.hiLab : r.loLab, cfg.fmt(Math.max(r.lo, r.hi))]; }));
+  }
+
+  /* ----- histogram ----- */
+  function histo(el, cfg) {
+    clear(el);
+    var W = width(el), Hh = cfg.height || 240, m = { l: 14, r: 14, t: 26, b: 40 }, plotW = W - m.l - m.r, plotH = Hh - m.t - m.b;
+    var lo = cfg.lo, hi = cfg.hi, nb = cfg.bins, counts = new Array(nb).fill(0), over = 0;
+    cfg.values.forEach(function (v) { if (v >= hi) { over++; return; } var b = Math.floor((v - lo) / (hi - lo) * nb); if (b >= 0 && b < nb) counts[b]++; });
+    var max = Math.max.apply(null, counts), svg = S('svg', { viewBox: '0 0 ' + W + ' ' + Hh, width: '100%', height: Hh, role: 'img', 'aria-label': cfg.aria || '' }, el);
+    var x = function (v) { return m.l + (v - lo) / (hi - lo) * plotW; }, bw = plotW / nb;
+    S('line', { x1: m.l, x2: W - m.r, y1: m.t + plotH, y2: m.t + plotH, class: 'viz-base' }, svg);
+    counts.forEach(function (c, i) {
+      var h = c / max * plotH; if (c === 0) return;
+      var v0 = lo + i * (hi - lo) / nb, p = S('path', { d: colPath(m.l + i * bw + 1, m.t + plotH - h, Math.max(1, bw - 2), h, true), fill: v0 + (hi - lo) / nb / 2 < cfg.split ? cfg.goodColor : cfg.color, class: 'viz-mark', tabindex: -1 }, svg);
+      (function (c2, a) { bindTip(p, function () { return { title: cfg.fmt(a) + ' to ' + cfg.fmt(a + (hi - lo) / nb), rows: [{ value: F.pct(c2 / cfg.values.length), label: 'of draws' }] }; }); })(c, v0);
+    });
+    var tk = cfg.ticks || []; tk.forEach(function (t) { S('text', { x: x(t), y: m.t + plotH + 15, class: 'viz-tick', 'text-anchor': 'middle' }, svg, cfg.fmt(t)); });
+    S('text', { x: m.l + plotW / 2, y: Hh - 6, class: 'viz-axis', 'text-anchor': 'middle' }, svg, cfg.xLabel);
+    (cfg.refs || []).forEach(function (rf, i) {
+      if (rf.value < lo || rf.value > hi) return;
+      S('line', { x1: x(rf.value), x2: x(rf.value), y1: m.t - 8, y2: m.t + plotH, class: rf.strong ? 'viz-now' : 'viz-ref' }, svg);
+      S('text', { x: x(rf.value) + (x(rf.value) > W - 120 ? -5 : 5), y: m.t - (i % 2 ? 12 : 0) + 2, class: 'viz-note', 'text-anchor': x(rf.value) > W - 120 ? 'end' : 'start' }, svg, rf.label);
+    });
+    if (cfg.tableEl) table(cfg.tableEl, ['Bin', 'Share of draws'], counts.map(function (c, i) { var a = lo + i * (hi - lo) / nb; return [cfg.fmt(a) + ' to ' + cfg.fmt(a + (hi - lo) / nb), F.pct(c / cfg.values.length)]; }).concat(over ? [['Above ' + cfg.fmt(hi), F.pct(over / cfg.values.length)]] : []));
+  }
+
+  root.Viz = { hstack: hstack, hbars: hbars, columns: columns, lines: lines, gantt: gantt, heat: heat, tornado: tornado, histo: histo, legend: legend, table: table, F: F, H: H, clear: clear, cssVar: cssVar, hideTip: hideTip };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* Static report data: ranges for sensitivity, schedule, tables, sources. */
+(function (root) {
+  'use strict';
+  var F = root.Viz.F, PP = root.ODC_PARAMS;
+  var U = {
+    fcc: 'https://docs.fcc.gov/public/attachments/DA-26-113A1.pdf', ppc: 'https://ppc.land/spacex-wins-fcc-approval-for-up-to-1-million-data-centers-in-orbit/',
+    sa: 'https://siliconangle.com/2026/11/25/fcc-clears-spacex-to-put-up-to-1-million-starmind-data-centers-in-space/', starmind: 'https://new.spacex.com/spacexai/starmind',
+    dcd: 'https://www.datacenterdynamics.com/en/news/spacex-details-ai1-satellite-data-center-claims-150kw-peak-compute/', lr: 'https://www.lightreading.com/data-centers/musk-magic-not-needed-for-spacex-s-orbital-ai-data-center-plan',
+    thAi1: 'https://www.tomshardware.com/tech-industry/spacex-details-its-ai1-compute-satellite', s1: 'https://www.sec.gov/Archives/edgar/data/1181412/000162828026040364/spaceexplorationtechnologib.htm',
+    dwarkesh: 'https://www.dwarkesh.com/p/elon-musk', gigasat: 'https://www.tomshardware.com/tech-industry/big-tech/spacex-unveils-11-million-square-foot-gigasat-factory-a-new-manufacturing-facility-for-space-based-data-centers-aims-for-1-gw-year-of-space-ai-compute-by-late-2027-from-its-satellites',
+    tcChips: 'https://techcrunch.com/2026/12/01/spacex-is-planning-to-launch-19-billion-of-chips-into-space-every-year/', fool: 'https://www.fool.com/investing/2026/12/02/what-we-now-know-about-spacex-s-space-data-centers/',
+    tcIpo: 'https://techcrunch.com/2026/06/16/spacex-is-public-everything-you-need-to-know-post-ipo/', starship: 'https://en.wikipedia.org/wiki/SpaceX_Starship', spaceq: 'https://spaceq.ca/starship-flight-15-ship-catch-booster-lost/',
+    f9: 'https://en.wikipedia.org/wiki/List_of_Falcon_9_and_Falcon_Heavy_launches', keeptrack: 'https://keeptrack.space/x-report/spacex-brief-2026-12-02', standdown: 'https://www.space.com/space-exploration/launches-spacecraft/4-upper-stage-issues-in-19-months-when-will-spacexs-falcon-9-rocket-return-to-flight',
+    scrub: 'https://www.rocketlaunch.live/scrub-statistics', nsf39a: 'https://www.nasaspaceflight.com/2026/01/faa-advances-approval-44-starship-launches-39a/', nsf37: 'https://www.nasaspaceflight.com/2025/12/spacex-environmental-approval-starship-slc-37/', faaKsc: 'https://www.faa.gov/space/stakeholder_engagement/spacex_starship_ksc',
+    jpl: 'https://arxiv.org/abs/2604.27197', suncatcher: 'https://arxiv.org/html/2511.19468v1', mccalip: 'https://andrewmccalip.com/space-datacenters', rack: 'https://www.theregister.com/2024/03/21/nvidia_dgx_gb200_nvk72/',
+    iss: 'https://www.nasa.gov/wp-content/uploads/2021/02/473486main_iss_atcs_overview.pdf', marvl: 'https://ntrs.nasa.gov/api/citations/20260002836/downloads/ICES_Paper-MARVL_FINAL_v2.pdf', pvtech: 'https://www.pv-tech.org/from-megawatts-to-gigawatts-how-space-is-pulling-silicon-pv-off-the-ground/',
+    wing: 'https://www.wing.vc/content/how-much-does-an-nvidia-nvl72-cost', soh: 'https://spaceodysseyhub.com/articles/starlink-unit-economics-2026', mcdowell: 'https://www.planet4589.org/space/con/star/stats.html',
+    forethought: 'https://www.forethought.org/research/will-we-really-put-data-centers-in-space', dodge: 'https://www.space.com/space-exploration/satellites/every-spacex-starlink-satellite-has-to-dodge-a-collision-almost-weekly-and-experts-fear-the-worst', geekwire: 'https://www.geekwire.com/2026/spacex-is-churning-out-70-starlink-satellites-a-week-in-redmond-and-other-tidbits-from-its-ipo-filing/',
+    ieee: 'https://spectrum.ieee.org/orbital-data-centers', googleBlog: 'https://research.google/blog/exploring-a-space-based-scalable-ai-infrastructure-system-design/', starcloud: 'https://starcloudinc.github.io/wp.pdf',
+    semiSpace: 'https://newsletter.semianalysis.com/p/to-boldly-go-the-case-for-space-datacenters', db: 'https://ca.investing.com/news/stock-market-news/deutsche-bank-sees-spacex-orbital-data-centers-matching-ground-costs-93CH-4733009', bain: 'https://www.bain.com/insights/orbital-data-centers-beyond-the-grid/',
+    ms: 'https://wccftech.com/spacexs-orbital-ai-compute-can-reach-6-5-per-watt-per-year-by-2031-which-is-cheaper-than-nvidia-blackwell-based-terrestrial-data-centers/', bcg: 'https://www.bcg.com/publications/2026/space-based-data-centers-cost-outlook', ark: 'https://dealroom.co/news/175607-spacex-s-orbital-ai-compute-can-match-data-centres-on-earth-on-cost-by-2/',
+    morningstar: 'https://www.morningstar.com/stocks/why-we-think-spacex-ipo-is-overvalued', eso: 'https://eso.org/public/news/eso2607/', astro: 'https://www.space.com/space-exploration/satellites/spacexs-1-million-orbiting-ai-data-centers-could-ruin-astronomy-scientists-say',
+    flyv: 'https://budgetoverrun.com/studies/flyvbjerg-megaproject-database', gao: 'https://www.gao.gov/products/gao-26-108556', kuiper: 'https://www.techspot.com/news/112703-amazon-gets-fcc-reprieve-satellite-internet-deadline-after.html',
+    bernstein: 'https://www.investing.com/news/stock-market-news/how-much-does-a-gw-of-data-center-capacity-actually-cost-4314046', msGw: 'https://247wallst.com/investing/2026/07/15/morgan-stanley-drops-a-50-billion-bombshell-can-big-tech-still-afford-to-build-the-ai-factories-of-the-future/', epoch: 'https://epoch.ai/data-insights/ai-datacenter-cost-breakdown',
+    semiCapex: 'https://newsletter.semianalysis.com/i/195347754/capex-per-watt-trends-from-gb300-to-vr-nvl72', jll: 'https://www.jll.com/en-us/insights/market-outlook/data-centers', tt: 'https://www.turnerandtownsend.com/en-us/insights/us-data-center-construction-trends-from-our-2026-27-index/',
+    colossusS1: 'https://finance.yahoo.com/sectors/technology/articles/deleted-disclosure-spacexs-1-reveals-135900719.html', eia: 'https://www.eia.gov/electricity/monthly/update/end-use.php', rabo: 'https://www.rabobank.com/knowledge/d011524694-the-sprint-data-centers-are-building-a-parallel-energy-system-in-the-us',
+    uptime: 'https://intelligence.uptimeinstitute.com/resource/growing-pue-advantage-larger-data-centers', colossus2: 'https://epoch.ai/data/ai-data-centers/directory/colossus-2', abilene: 'https://epoch.ai/data/ai-data-centers/directory/openai-stargate-abilene',
+    iea: 'https://www.spglobal.com/energy/en/news-research/latest-news/electric-power/111926-ai-boom-set-to-double-data-center-power-demand-by-2030-iea', semi2027: 'https://newsletter.semianalysis.com/p/datacenters-2027-the-year-of-acceleration', coreweave: 'https://s205.q4cdn.com/133937190/files/content_files/CoreWeave-3Q26-Transcript-_1_.pdf',
+    capex: 'https://www.hl.co.uk/news/ai-hyperscalers-are-expected-to-finish-the-year-spending-a-whopping-828-billion-on-capex', terafab: 'https://www.tomshardware.com/tech-industry/semiconductors/terafab-starts-to-take-shape-100-million-square-feet-of-manufacturing-space-and-usd16-8b-initial-capital-investment',
+    terafab20: 'https://www.tomshardware.com/tech-industry/elon-musk-formally-launches-20-billion-terafab-chip-project', trendforce: 'https://www.trendforce.com/news/2026/09/14/news-tsmc-reportedly-targets-22-2nm-16-3nm-capacity-boost-by-mid-2027-cowos-to-double-by-2028/',
+    fabTime: 'https://www.tomshardware.com/tech-industry/building-a-chipmaking-fab-in-the-us-costs-twice-as-much-takes-twice-as-long-as-in-taiwan', samsung: 'https://electrek.co/2026/07/13/samsung-taylor-fab-tesla-ai5-chip-2nm/',
+    fortbend: 'https://www.manufacturingdive.com/news/tesla-eyes-10b-solar-cell-manufacturing-site-fort-bend-county-texas/828372/', jinko: 'https://www.solarpowerworldonline.com/2026/02/imagine-if-teslas-100-gw-solar-factory-gets-built/',
+    nbf: 'https://www.nextbigfuture.com/2026/07/what-are-the-keys-to-1500-starship-launches-in-2028.html', inox: 'https://www.prnewswire.com/in/news-releases/in-a-global-first-inox-air-products-commissions-oxygen-plant-in-15-months-at-arcelormittal-s-hazira-unit-888755496.html',
+    sasol: 'https://www.digitalrefining.com/news/1004907,air-liquide-starts-up-the-worlds-largest-oxygen-production-unit.html', starpipe: 'https://thenextweb.com/news/spacex-starpipe-natural-gas-starship', gigabay: 'https://www.whataboutit.space/news/article/4f47c035-3be5-4c30-9546-169dfbcf53f3',
+    jrc: 'https://publications.jrc.ec.europa.eu/repository/bitstream/JRC130349/JRC130349_01.pdf', altman: 'https://www.tomshardware.com/tech-industry/artificial-intelligence/sam-altman-fires-back-at-elon-musks-proposal-for-space-based-data-centers-says-orbiting-data-centers-ridiculous-for-now-cites-high-failure-rates-and-cost-as-primary-limiters',
+    gpuRent: 'https://newsletter.semianalysis.com/p/the-great-gpu-shortage-rental-capacity', semiColossus: 'https://newsletter.semianalysis.com/p/xais-colossus-2-first-gigawatt-datacenter', gev: 'https://www.power-eng.com/gas/turbines/data-centers-drive-record-surge-in-ge-vernova-power-equipment-orders-as-turbine-slots-tighten-through-2030/',
+    stargate: 'https://epoch.ai/publications/openai-stargate-where-the-us-sites-stand'
+  };
+  var S_ = PP.spacex, C_ = PP.conservative;
+  var w = function (u) { return function (v) { return (Math.round(v * 100) / 100) + u; }; }, pc = function (v) { return Math.round(v * 100) + '%'; };
+
+  /* favourable (lo) and unfavourable (hi) values, taken from the SpaceX-stated and conservative presets unless noted */
+  var ranges = [
+    { key: '__ssCost', label: 'Starship cost per flight', lo: 6, hi: 35, fmt: function (v) { return '$' + v + 'M'; } },
+    { key: 'ssPayloadT', label: 'Starship payload', lo: S_.ssPayloadT, hi: C_.ssPayloadT, fmt: w(' t') },
+    { key: 'arrayWkg', label: 'Solar array specific power', lo: S_.arrayWkg, hi: C_.arrayWkg, fmt: w(' W/kg') },
+    { key: 'radWm2', label: 'Radiator heat rejection', lo: S_.radWm2, hi: C_.radWm2, fmt: w(' W/m²') },
+    { key: 'radKgM2', label: 'Radiator areal mass', lo: S_.radKgM2, hi: C_.radKgM2, fmt: w(' kg/m²') },
+    { key: 'computeKgPerKw', label: 'Compute payload mass', lo: S_.computeKgPerKw, hi: C_.computeKgPerKw, fmt: w(' kg/kW') },
+    { key: 'massMargin', label: 'Mass growth allowance', lo: S_.massMargin, hi: C_.massMargin, fmt: pc },
+    { key: 'solarUsdW', label: 'Solar array cost', lo: S_.solarUsdW, hi: C_.solarUsdW, fmt: function (v) { return '$' + v + '/W'; } },
+    { key: 'radUsdM2', label: 'Radiator cost', lo: S_.radUsdM2, hi: C_.radUsdM2, fmt: function (v) { return '$' + F.int(v) + '/m²'; } },
+    { key: 'busUsdKg', label: 'Bus cost', lo: S_.busUsdKg, hi: C_.busUsdKg, fmt: function (v) { return '$' + F.int(v) + '/kg'; } },
+    { key: 'spaceChipPremium', label: 'Space premium on compute hardware', lo: S_.spaceChipPremium, hi: C_.spaceChipPremium, fmt: pc },
+    { key: 'satFailPerYr', label: 'Satellite failures per year', lo: S_.satFailPerYr, hi: C_.satFailPerYr, fmt: function (v) { return (v * 100).toFixed(1) + '%'; } },
+    { key: 'computeDegPerYr', label: 'Compute lost per year', lo: S_.computeDegPerYr, hi: C_.computeDegPerYr, fmt: pc },
+    { key: 'infantMort', label: 'Dead on arrival', lo: S_.infantMort, hi: C_.infantMort, fmt: pc },
+    { key: 'orbitAvail', label: 'Orbital availability', lo: S_.orbitAvail, hi: C_.orbitAvail, fmt: pc },
+    { key: 'contingency', label: 'Cost contingency', lo: S_.contingency, hi: C_.contingency, fmt: pc },
+    { key: 'orbitOpexPerMwM', label: 'Orbital operating cost', lo: S_.orbitOpexPerMwM, hi: C_.orbitOpexPerMwM, fmt: function (v) { return '$' + v + 'M/MW-yr'; } },
+    { key: 'lifeYears', label: 'Satellite design life', lo: 7, hi: 4, fmt: w(' years') },
+    { key: 'terrUsdMwh', label: 'Terrestrial power price', lo: 150, hi: 60, fmt: function (v) { return '$' + v + '/MWh'; } },
+    { key: 'terrFacilityPerMwM', label: 'Terrestrial facility cost', lo: 16, hi: 10, fmt: function (v) { return '$' + v + 'M/MW'; } }
+  ];
+
+  /* schedule, in fractional years. slipTo is the finish with reference-class schedule margin. */
+  var gantt = [
+    { label: 'Regulation and licensing', color: 'var(--s1)', items: [
+      { label: 'FCC application to partial grant', start: 2026.08, end: 2026.9, done: true, note: 'Filed 30 Jan 2026, granted in part 25 Nov 2026: 10 months. Starlink Gen2 took about 30 months to its first tranche.' },
+      { label: 'Modification for shells above 600 km', start: 2027.0, end: 2028.5, slipTo: 2029.5, note: 'Four of six licensed shells sit above the altitude the debris plan covers. Assumed 18 months; no precedent at this scale.' },
+      { label: 'Launch-rate reviews, to about 1,000 a year', start: 2027.0, end: 2028.67, slipTo: 2029.67, note: 'Every cadence increase needs environmental review. LC-39A took 20 months from notice of intent (May 2024) to decision (Jan 2026).' },
+      { label: 'Launch-rate reviews, to 10,000 a year', start: 2029.5, end: 2031.17, slipTo: 2032.5, note: 'Second round on the same 20-month precedent, at a rate with no precedent. The FAA has said reliability must improve before major expansion.' },
+      { label: 'First satellite operating', start: 2033.9, milestone: true, note: 'FCC condition: first satellite by 25 Nov 2033.' },
+      { label: '100,000 satellites', start: 2035.9, milestone: true, note: 'FCC condition, November 2035.' },
+      { label: '500,000 satellites', start: 2038.9, milestone: true, note: 'FCC condition, November 2038.' },
+      { label: '1,000,000 satellites', start: 2040.9, milestone: true, note: 'FCC condition, November 2040. Licence lapses for undeployed satellites if missed.' } ] },
+    { label: 'AI1 satellite', color: 'var(--s2)', items: [
+      { label: 'Design and engineering model', start: 2026.45, end: 2027.5, note: 'Design shown June 2026. Starlink went from two test satellites (Feb 2018) to v0.9 (May 2019) in 15 months.' },
+      { label: 'Prototype flight units', start: 2027.5, end: 2027.9, slipTo: 2028.6, note: 'Company target Q3 2027, already moved from early 2027. Margin reflects a first-of-kind 110 m² pumped-loop radiator and 600 m² array.' },
+      { label: 'On-orbit characterisation', start: 2027.9, end: 2028.9, slipTo: 2029.6, note: 'A year of flight data on coolant-loop life, GPU failure rate and radiation upsets. Starlink v0.9 lost 17% of its units.' },
+      { label: 'Block 1 design freeze and low-rate build', start: 2028.5, end: 2029.75, slipTo: 2030.5, note: 'Megaconstellation hardware iterates every two to three years; traditional GEO buses take three to five.' },
+      { label: 'Volume design and ramp', start: 2029.75, end: 2031.5, slipTo: 2033.0, note: 'Starlink needed four generations (2019 to 2023) to cut premature losses from 17% to about 2%.' } ] },
+    { label: 'Chips', color: 'var(--s3)', items: [
+      { label: 'Space-rated rack (Nvidia)', start: 2026.92, end: 2027.75, slipTo: 2028.5, note: 'Announced 1 Dec 2026: 72 Rubin GPUs, about 0.5 t and 220 kW. Not yet flown.' },
+      { label: 'Samsung Taylor volume for in-house chips', start: 2026.5, end: 2027.75, slipTo: 2028.5, note: 'Samsung expects volume production in the second half of 2027; AI6 no earlier than Q4 2027.' },
+      { label: 'Packaging capacity doubles (TSMC CoWoS)', start: 2026.9, end: 2028.99, note: 'About 130,000 to 260,000 wafers a month by end-2028. 2027 memory is sold out.' },
+      { label: 'Terafab phase 1 to volume', start: 2026.92, end: 2028.75, slipTo: 2031.9, note: '$16.8B first phase in Grimes County, Texas. Volume in Q3 2028 is the company aspiration; TSMC’s first Arizona module took about 60 months.' },
+      { label: 'High-bandwidth memory capacity doubles', start: 2026.5, end: 2031.5, note: 'SK Group plans a doubling over about five years; 2027 supply is sold out.' },
+      { label: 'Supply reaches 25 GW a year for orbit', start: 2029.0, end: 2033.5, slipTo: 2035.5, note: 'More than the whole world built in 2026 (about 20 GW). Realistic supply is single-digit GW a year through 2029.' } ] },
+    { label: 'Satellite and solar factories', color: 'var(--s4)', items: [
+      { label: 'Gigasat factory, Bastrop, to first volume', start: 2026.5, end: 2027.95, slipTo: 2028.95, note: 'Planned mid-2026 to end-2027 (18 months) for an 11 million sq ft plant targeting 1 GW a year.' },
+      { label: 'Ramp to 10 GW a year', start: 2027.95, end: 2029.5, slipTo: 2031.0, note: 'Company guidance. Today Redmond builds 70 Starlink satellites a week; this is about 80,000 heavier satellites a year.' },
+      { label: 'Ramp to 25 GW a year (replacement rate)', start: 2029.5, end: 2033.0, slipTo: 2036.0, note: 'About 200,000 satellites a year: 55 times today’s unit rate and roughly 150 to 250 times by mass.' },
+      { label: 'Solar cell plant (Tesla Fort Bend)', start: 2026.75, end: 2029.2, slipTo: 2030.0, note: '$10.1B, operational Q1 2029. Space-grade III-V supply is about 2 MW a year, so in-house silicon is the only route.' },
+      { label: 'Solar scale-out to 35 GW a year', start: 2029.2, end: 2031.7, slipTo: 2033.0, note: 'Two to two and a half years per tranche on the Jinko Shanxi precedent (56 GW, 2023 to 2025).' },
+      { label: 'Radiator supply chain to maturity', start: 2026.5, end: 2031.5, slipTo: 2036.5, note: 'No volume supply chain exists. BCG rates cooling at technology readiness level 6, five to ten years from maturity.' } ] },
+    { label: 'Launch vehicles and pads', color: 'var(--s5)', items: [
+      { label: 'Starship V3 to orbit with payload', start: 2026.39, end: 2026.87, done: true, note: 'Four V3 flights in 2026; first orbit 28 Sep with 26 Starlink V3 satellites; first ship catch 13 Nov.' },
+      { label: 'Ship reflight and booster recovery', start: 2026.9, end: 2027.25, slipTo: 2029.0, note: 'Company plan: early 2027. Neither is shown yet and all four V3 boosters were lost; the propellant-transfer demo has already slipped about two years.' },
+      { label: 'Florida pads online (LC-39A, SLC-37)', start: 2026.0, end: 2027.0, slipTo: 2028.05, note: 'SLC-37 review assumes 12 months for two pads from December 2025. Starbase Pad 2 took 24 to 25 months to first launch.' },
+      { label: 'New launch site, Louisiana, to first launch', start: 2027.0, end: 2028.5, slipTo: 2031.0, note: 'Company aspiration: first launch in 2028. A 20-month review followed by a two-year pad build is 42 to 48 months.' },
+      { label: 'Pads 6 to 15', start: 2028.5, end: 2031.5, slipTo: 2033.0, note: 'Enough for roughly 10 GW a year. Each pad about two years, built in parallel, each needing new environmental approval.' },
+      { label: 'Pads 16 to 60', start: 2031.5, end: 2037.0, slipTo: 2040.0, note: 'What the base case needs to hold one million satellites. The Louisiana site is described with 12 to 20 or more towers; nothing beyond it is identified.' },
+      { label: 'Starship V4, 200 t class', start: 2027.5, end: 2029.5, slipTo: 2031.0, note: 'Planned, with 6,350 t of propellant per flight. Payload is an estimate.' } ] },
+    { label: 'Propellant and ground', color: 'var(--s6)', items: [
+      { label: 'Starbase gas pipeline and liquefier', start: 2026.4, end: 2027.5, slipTo: 2028.4, note: 'Pipeline filed May 2026; about 8 months from filing to service is planned.' },
+      { label: 'First air separation trains', start: 2027.0, end: 2029.25, slipTo: 2030.0, note: '27 months is the industry standard; the best on record is 15.' },
+      { label: 'Build-out to about 24 oxygen trains', start: 2029.25, end: 2036.0, slipTo: 2038.5, note: 'The base case burns over 40 Mt of liquid oxygen a year; the largest single plant makes 1.8 Mt.' },
+      { label: 'Starlink V3 laser backbone, first 1,000', start: 2026.74, end: 2027.5, slipTo: 2028.5, note: 'The data path rides Starlink V3 lasers; the FCC licence covers backup telemetry only. About 37 Starship flights at 26 a flight.' },
+      { label: 'Gateways and earth-station licences', start: 2027.5, end: 2030.0, slipTo: 2031.5, note: 'Gateways need separate earth-station authorisations.' } ] }
+  ];
+
+  var dev = [
+    ['Design and engineering model', 'Design shown June 2026; two prototypes promised for early 2027', 'June 2026 to mid-2027', '12 months', 'Starlink: two test satellites (Feb 2018) to v0.9 (May 2019) took 15 months'],
+    ['Prototype flight units', 'First launch Q3 2027, moved from early 2027 within five months', 'Late 2027 to mid-2028', '6 to 12 months', 'First flight of a 110 m² pumped-loop radiator and a 600 m² array; Starcloud-2 slipped a year'],
+    ['On-orbit characterisation', 'None stated', 'Through 2028 into 2029', '12 months', 'Coolant-loop life, GPU failure rate and radiation upsets can only be measured in flight; Starlink v0.9 lost 17% of units'],
+    ['Block 1 design freeze and low-rate production', 'About 1 GW a year by end-2027', 'Mid-2028 to late 2029 (2030 with margin)', '15 to 18 months', 'Megaconstellation buses iterate every two to three years; GEO buses take three to five'],
+    ['Volume design and factory ramp', '10 GW a year around 2029, 100 GW a year around 2030', '2030 to 2031 (2033 with margin)', '21 months or more', 'Starlink took four generations, 2019 to 2023, to cut premature loss from 17% to about 2%']
+  ];
+
+  function lead(S) {
+    var b = S.base, e = b.e, satsYr = e.led.replacementFlightsPerYr * b.satsPerFlight, fl = e.led.replacementFlightsPerYr, gwYr = satsYr * e.p.itKw / 1e6;
+    return [
+      ['AI accelerators', ['About 20 GW a year of AI compute built worldwide in 2026; 43 GW forecast for 2027 (', ['Tom’s Hardware', U.terafab20], ', ', ['SemiAnalysis', U.semi2027], ')'], F.sig(gwYr, 2) + ' GW a year, every year, about $' + F.int(Math.round(gwYr * e.p.chipUsdKw / 1e3 / 10) * 10) + 'B of hardware', ['Fab: 19 months in Taiwan, 38 in the US. Packaging: two years to double. Terafab volume: late 2028 at the earliest (', ['Exyte', U.fabTime], ', ', ['TrendForce', U.trendforce], ')'], ['$25 to 35B per 20,000 wafer-start fab; Terafab phase 1 $16.8B (', ['Tom’s Hardware', U.terafab], ')']],
+      ['Solar arrays', ['Space-grade cells: about 2 MW a year worldwide. In-house silicon only (', ['PV Tech', U.pvtech], ')'], F.sig(satsYr * e.sat.arrayKw / 1e6, 2) + ' GW a year, ' + F.sig(satsYr * e.sat.arrayM2 / 1e6, 2) + ' km² of array', ['2 to 2.5 years per plant: Jinko Shanxi 2023 to 2025; Tesla Fort Bend 2026 to Q1 2029 (', ['Manufacturing Dive', U.fortbend], ')'], ['$0.14 to 0.29B per GW a year; Fort Bend $10.1B (', ['Solar Power World', U.jinko], ')']],
+      ['Radiators', ['No volume supply chain; technology readiness level 6 (', ['BCG', U.bcg], ')'], F.sig(satsYr * e.sat.radM2 / 1e6, 2) + ' km² a year of deployable pumped-loop panel', '5 to 10 years to maturity per BCG', 'Undisclosed; modelled at $' + F.int(e.p.radUsdM2) + '/m²'],
+      ['Satellite factory', ['70 Starlink satellites a week at Redmond, about 3,600 a year (', ['GeekWire', U.geekwire], ')'], F.int(Math.round(satsYr / 1000) * 1000) + ' satellites a year of ' + (b.satKg / 1000).toFixed(1) + ' t each: ' + F.int(Math.round(satsYr / 3640)) + ' times the unit rate', ['Gigasat, Bastrop: mid-2026 to volume by end-2027 as planned, 18 months (', ['Tom’s Hardware', U.gigasat], ')'], 'Undisclosed; modelled at $' + (e.p.factoryUsdBPerKtYr * 1000).toFixed(0) + 'M per kt a year of output'],
+      ['Launch pads and licences', ['One pad operational, four or five by mid-2027; 145 launches a year approved (', ['NASASpaceflight', U.nsf39a], ')'], F.int(Math.round(fl / 100) * 100) + ' flights a year from about ' + b.pads + ' pads: ' + F.int(Math.round(fl / 145)) + ' times the approved rate', ['Pad: 24 to 25 months (Starbase Pad 2); review: 20 months (LC-39A) (', ['FAA', U.faaKsc], ')'], 'Nine figures per tower; modelled at $' + e.p.padUsdB.toFixed(1) + 'B per pad'],
+      ['Vehicle production', ['Starfactory plus Gigabay, due December 2026 (', ['WhatAboutIt', U.gigabay], ')'], 'Fleet for ' + F.sig(fl / 365, 2) + ' flights a day; ships fly back, so the count depends on turnaround', 'Gigabay: 18 months', 'About $250M per Gigabay; modelled at $' + e.p.fleetLinesB + 'B for lines'],
+      ['Liquid oxygen', ['On-site plants in build. Largest single plant in the world: 5,000 t a day, 1.8 Mt a year (', ['Digital Refining', U.sasol], ')'], F.sig(fl * 4100 / 1e6, 2) + ' Mt a year, about ' + Math.round(fl * 4100 / 1.8e6) + ' world-scale trains', ['27 months standard, 15 at best (', ['INOX', U.inox], ')'], 'About €200M per 5,000 t/day train (2018)'],
+      ['Liquid methane', ['Trucked today; Starbase pipeline filed May 2026 (', ['The Next Web', U.starpipe], ')'], F.sig(fl * 1150 / 1e6, 2) + ' Mt a year, on the order of 2% of US gas demand', 'Pipeline about 8 months from filing; liquefaction 2 to 4 years', 'Undisclosed'],
+      ['Thruster propellant', ['Krypton and xenon are ppm-level by-products of air separation (', ['EU JRC', U.jrc], ')'], 'Argon only; a co-product of the launch-site oxygen plants', 'Comes with the oxygen plants', 'Negligible'],
+      ['Capital', ['Five largest AI spenders: $803 to 828B of capex in 2026 (', ['Business Insider via HL', U.capex], ')'], (b.steadyCapex ? F.usdB(b.steadyCapex) : 'n/a') + ' a year to sustain the fleet', ['Stargate: about three years from groundbreaking to a GW-scale campus (', ['Epoch AI', U.stargate], ')'], 'Morgan Stanley: about $390B of debt needed by 2030']
+    ];
+  }
+
+  var third = [
+    [['McCalip', U.mccalip], '1 GW for 5 years, excluding GPUs: $31.2B in orbit, $14.8B on the ground', '$1,000/kg; 36.5 W/kg; 5-year life', 'About 2 to 3 times; no date'],
+    [['Google Suncatcher', U.googleBlog], 'Launched power roughly matches terrestrial energy cost', 'Launch below $200/kg', 'Mid-2030s, energy cost only'],
+    [['JPL (Turyshev)', U.jpl], 'Launch and build must fit in $250 to 1,000 per kg', '34 to 59 kg/kW', 'General compute does not close at current prices'],
+    [['Forethought', U.forethought], 'Per GW over 5 years with $25.6B of chips: $48.2B in orbit, $37.6B on the grid', '$250/kg', 'Near $100/kg'],
+    [['SemiAnalysis', U.semiSpace], '$8.64 against $2.37 per GPU-hour', '$1,400 to 1,800/kg falling to $250; 5-year life; 15% cost of capital', 'About 2040'],
+    [['Deutsche Bank', U.db], 'About 6 times today, excluding compute', 'Ground: $38B per GW plus $0.9B a year', 'Early to mid 2030s'],
+    [['Bain', U.bain], 'About 50% more per kW', 'Falcon 9 near $600/kg; needs $50 to 100/kg', 'Mid-2030s'],
+    [['Morgan Stanley (underwriter)', U.ms], '$6.5 per watt-year in orbit by 2031 against $6.8 on the ground', 'Not reported', 'About 2031'],
+    [['BCG', U.bcg], '20-year cost 2.5 to 3 times terrestrial', '$1,500/kg falling to $100/kg', '1.1 to 1.2 times at best'],
+    [['ARK (SpaceX shareholder)', U.ark], '$6.7B per GW-year in orbit against $14.9B industry cost in 2030', '303 kW per tonne by 2031; 10-year chip life; no orbital operating cost', '2028']
+  ];
+  function thirdNote(S) {
+    return 'This model’s base case puts orbit at ' + (1 + S.base.premium).toFixed(1) + ' times terrestrial cost per delivered MW-year with launch at $' + F.int(S.base.usdKg) + '/kg, inside the 1.5 to 4 times range of the independent estimates. Its SpaceX-stated case, at $' + F.int(S.spacex.usdKg) + '/kg and ' + F.sig(S.spacex.kwPerT, 2) + ' kW per tonne, reproduces the bull view that orbit undercuts the ground. The published figures come from press summaries of the bank and ARK notes, and the two bullish estimates are from a SpaceX underwriter and a shareholder.';
+  }
+
+  function feas(S) {
+    var b = S.base, e = b.e, fl = e.led.replacementFlightsPerYr, gwYr = fl * b.satsPerFlight * e.p.itKw / 1e6;
+    var pkRow = e.camp.rows.reduce(function (a, r) { return r.ssFlights > a.ssFlights ? r : a; }, e.camp.rows[0]);
+    return [
+      ['Thermal and mass', 'serious', 'Unproven at stated performance', ['AI1’s 70 kW per tonne needs radiators at 1,400 W/m². The ISS units reject about 150 W/m² at 14 kg/m². No pumped-loop radiator of 110 m² has flown on a free-flying satellite, and BCG puts cooling five to ten years from maturity (', ['NASA', U.iss], ', ', ['BCG', U.bcg], ').']],
+      ['Radiation and hardware life', 'serious', 'Unmeasured', ['Fewer than ten AI accelerators have flown. Google’s chip showed memory errors at 2 krad against a five-year dose of 0.75 krad at 650 km, a margin that does not carry to the higher shells. Forethought estimates 9% of GPUs fail each year with no way to swap them (', ['Suncatcher paper', U.suncatcher], ', ', ['Forethought', U.forethought], ').']],
+      ['Launch rate', 'crit', F.int(Math.round(fl / 145)) + ' times the licensed rate', ['The base case needs ' + F.int(Math.round(fl / 100) * 100) + ' Starship flights a year to hold the fleet. Four flew in 2026, 145 a year are approved, the shortest gap between flights is 37 days, and no ship has yet flown twice (', ['flight record', U.starship], ').']],
+      ['Launch reliability', 'serious', 'Needs airline-like stand-downs', ['At that rate a ' + (e.p.ssFailFloor * 100).toFixed(1) + '% failure rate is ' + F.sig(fl * e.p.ssFailFloor, 2) + ' failures a year. Falcon 9 stand-downs have run 5 to 14 days each; the base case assumes ' + e.p.standdownDays + ' and still has the fleet grounded for ' + Math.round((1 - pkRow.flyShare) * 100) + '% of the year (', ['Space.com', U.standdown], ').']],
+      ['Chips', 'crit', 'Largest single constraint', ['Holding 120 GW takes ' + F.sig(gwYr, 2) + ' GW of new accelerators every year, more than the world built in 2026, at about $' + F.int(Math.round(gwYr * e.p.chipUsdKw / 1e3 / 10) * 10) + 'B a year. Memory for 2027 is sold out and packaging doubles only by end-2028 (', ['TrendForce', U.trendforce], ').']],
+      ['Solar and structures', 'warn', 'Buildable in two to three year tranches', ['Silicon cell plants at this scale exist in China and take about two years to build. Aluminium is not a constraint. Radiator panels are the exception: there is no supplier base (', ['Solar Power World', U.jinko], ').']],
+      ['Propellant', 'warn', 'Industrial, not exotic', ['About ' + F.sig(fl * 4100 / 1e6, 2) + ' Mt of oxygen a year means roughly ' + Math.round(fl * 4100 / 1.8e6) + ' plants the size of the world’s largest, each a 27-month build (', ['Digital Refining', U.sasol], ').']],
+      ['Debris and regulation', 'serious', 'Licence usable in two of six shells', ['One million satellites against 14,518 active payloads when the application was filed. The debris plan was accepted only below 600 km. Starlink already makes more than 355,000 avoidance manoeuvres a year, and a five-year life means a re-entry about every three minutes. ESO wants a global cap of 100,000 (', ['Space.com', U.dodge], ', ', ['ESO', U.eso], ').']],
+      ['Capital', 'crit', (b.steadyCapex ? F.usdB(b.steadyCapex) : '') + ' a year to sustain', ['Roughly double the 2026 capital spending of the five largest AI builders combined, every year, with a five-year write-off (', ['HL', U.capex], ').']],
+      ['Demand', 'warn', 'Plausible in volume, not at any price', ['The IEA sees about 120 GW of datacenter demand today and as much again by 2030. 120 GW in orbit would equal that entire build, and would have to sell at ground prices while costing more to make (', ['S&P Global', U.iea], ').']],
+      ['Time to power', 'good', 'The real advantage', ['Grid connection averages five years and gas turbines are sold out to 2029 to 2030. Orbit skips both. Against that, xAI took Colossus 2 to 1.1 GW in about 18 months, SpaceX itself ended Q3 2026 with 1.7 GW on the ground, and SemiAnalysis values six months of earlier power for 200 MW at $400 to 500M, small beside the cost gap (', ['Epoch AI', U.colossus2], ', ', ['SemiAnalysis', U.semiSpace], ').']]
+    ];
+  }
+  function feasProse(S) {
+    var b = S.base, s = S.spacex;
+    return [
+      'The plan is possible in the narrow sense that no step requires new physics. It is not credible on the stated timeline, and on central assumptions it loses money. Three constraints bind in this order: chips, launch rate with its reliability, and capital.',
+      'Four things would have to be true for the economics to close. Satellites must reach about ' + F.sig(s.kgPerKw, 2) + ' kg/kW in flight, less than half the base estimate. Starship must fly thousands of times a year below roughly $100/kg, against no reuse shown yet. Chips must survive five years in orbit while losing no more than about 3% of capacity a year. And about 25 GW of accelerators a year must be found. If all four hold, orbit is about ' + Math.abs(Math.round(s.premium * 100)) + '% cheaper than the ground per delivered MW-year and a vintage returns ' + Math.round(s.irr * 100) + '%. None of the four has been demonstrated, and the first flight data that bears on any of them arrives in 2028.',
+      'The more likely outcome is a much smaller constellation. In the base case ' + F.int(Math.round(b.e.camp.satsAt(2035) / 1000) * 1000) + ' satellites are working at the end of 2035, close to the FCC’s 100,000 milestone, and ' + F.int(Math.round(b.e.camp.satsAt(2040) / 1000) * 1000) + ' at the end of 2040 against the million the licence requires. That fits Morningstar’s scenario weights of 7% for the full ambition, 50% for a minimum viable product and 43% for no programme at all.',
+      'The measurements that will settle it are few and come soon: AI1’s flown mass and radiator temperature, a year of GPU failure data in orbit, the turnaround time of a reflown ship, any disclosed cost per flight, and whether the FAA approves launch rates in the thousands. Megaproject base rates say to expect about double the company’s schedule and 40 to 75% more than its cost, which is what the base case carries.'
+    ];
+  }
+
+  var L = function (t, u) { return [t, u]; };
+  var assump = [
+    { label: 'Compute per satellite, kW average', key: 'itKw', fmt: function (v) { return String(v); }, basis: ['AI1: 120 kW average, 150 kW peak (', L('SpaceX', U.starmind), ')'] },
+    { label: 'Design life, years', key: 'lifeYears', fmt: function (v) { return String(v); }, basis: ['Unpublished. Starlink practice and chip depreciation are both about five years (', L('SemiAnalysis', U.semiSpace), ')'] },
+    { label: 'Solar array specific power, W/kg', key: 'arrayWkg', fmt: function (v) { return String(v); }, basis: ['Whole Starlink V2 Mini: 37 to 49 W/kg (', L('McCalip', U.mccalip), ', ', L('Google', U.suncatcher), '); array-level values are estimates'] },
+    { label: 'Radiator rejection, W/m²', key: 'radWm2', fmt: function (v) { return F.int(v); }, basis: ['Musk: 1,400 (', L('Light Reading', U.lr), '). ISS: about 150 (', L('NASA', U.iss), '). BCG models about 250'] },
+    { label: 'Radiator areal mass, kg/m²', key: 'radKgM2', fmt: function (v) { return String(v); }, basis: ['3.5 state of the art (', L('NASA MARVL', U.marvl), '); ISS about 14'] },
+    { label: 'Compute payload mass, kg/kW', key: 'computeKgPerKw', fmt: function (v) { return v.toFixed(1); }, basis: ['Nvidia space rack about 2.3; ground rack about 11 (', L('The Register', U.rack), ')'] },
+    { label: 'Result: satellite mass, kg/kW', key: 'itKw', fmt: function (v, p) { return F.sig(root.ODC.satellite(p).kgPerKw, 3); }, basis: ['SpaceX: 70 kW/t, about 14 kg/kW. JPL: 34 to 59 (', L('Turyshev', U.jpl), ')'] },
+    { label: 'Solar array cost, $/W', key: 'solarUsdW', fmt: function (v) { return v.toFixed(1); }, basis: ['Starlink silicon about $0.5/W; III-V about $100/W (', L('PV Tech', U.pvtech), ')'] },
+    { label: 'Bus cost, $/kg', key: 'busUsdKg', fmt: function (v) { return F.int(v); }, basis: ['Starlink outside estimates work out to $450 to 1,400/kg (', L('Space Odyssey Hub', U.soh), ')'] },
+    { label: 'Compute hardware, $M per MW', key: 'chipUsdKw', fmt: function (v) { return (v / 1000).toFixed(0); }, basis: ['$19B to $40B per GW across sources (', L('TechCrunch', U.tcChips), ', ', L('Epoch AI', U.epoch), ', ', L('Morgan Stanley', U.msGw), ')'] },
+    { label: 'Satellite failures, % a year', key: 'satFailPerYr', fmt: function (v) { return (v * 100).toFixed(1); }, basis: ['Starlink premature loss by generation: 17%, 8.7%, 3.7%, 2.1%, 0.3% (', L('McDowell', U.mcdowell), ')'] },
+    { label: 'Compute capacity lost, % a year', key: 'computeDegPerYr', fmt: function (v) { return (v * 100).toFixed(0); }, basis: ['About 9% of GPUs a year, unserviced (', L('Forethought', U.forethought), ')'] },
+    { label: 'Dead on arrival, %', key: 'infantMort', fmt: function (v) { return (v * 100).toFixed(0); }, basis: ['2 of the first 52 Starlink V3 units show anomalies (', L('McDowell', U.mcdowell), ')'] },
+    { label: 'Starship payload to orbit, t', key: 'ssPayloadT', fmt: function (v) { return String(v); }, basis: ['Design 100 t; about 44 t demonstrated; no published figure to sun-synchronous orbit (', L('flight record', U.starship), ')'] },
+    { label: 'Starship cost per flight today, $M', key: 'ssCost0M', fmt: function (v) { return String(v); }, basis: ['New stack about $90 to 100M (Payload Research, via ', L('flight record', U.starship), ')'] },
+    { label: 'Cost decline per doubling of flights', key: 'ssLearn', fmt: function (v) { return Math.round((1 - v) * 100) + '%'; }, basis: ['Wright’s law; 15 to 25% is typical of aerospace production'] },
+    { label: 'Starship mature cost per flight, $M', key: 'ssCostFloorM', fmt: function (v) { return String(v); }, basis: ['Musk: under $10M. S-1 target works out to $185/kg or less (', L('S-1/A', U.s1), ')'] },
+    { label: 'Starship mature failure rate, %', key: 'ssFailFloor', fmt: function (v) { return (v * 100).toFixed(1); }, basis: ['Falcon 9 Block 5: 0.16%. All launchers in 2026: 2.6% (', L('Falcon 9 record', U.f9), ')'] },
+    { label: 'Programme Starship flights in first year', key: 'ssStartPerYr', fmt: function (v, p) { return v + ' in ' + p.ssStartYear; }, basis: ['Musk: weekly then twice-weekly Starship flights during 2027, all payloads'] },
+    { label: 'Flight-rate growth, × a year', key: 'ssGrowth', fmt: function (v) { return v.toFixed(1); }, basis: ['Falcon 9 grew about 1.3× a year from 2017 to 2025, 2× in its best year (', L('Falcon 9 record', U.f9), ')'] },
+    { label: 'Flight-rate ceiling, a year', key: 'ssCapPerYr', fmt: function (v) { return F.int(v); }, basis: ['Shotwell to the FAA: 10,000 a year within five years; 145 approved today (', L('NASASpaceflight', U.nsf39a), ')'] },
+    { label: 'Falcon 9 flights for this programme, a year', key: 'f9PerYr', fmt: function (v, p) { return v + ' to ' + p.f9EndYear; }, basis: ['165 flown in 2025; second-stage production caps the rate near that (', L('KeepTrack', U.keeptrack), ')'] },
+    { label: 'Stand-down after a failure, days', key: 'standdownDays', fmt: function (v) { return String(v); }, basis: ['Falcon 9: 5 to 14 days (', L('Space.com', U.standdown), ')'] },
+    { label: 'Launches per pad per day', key: 'padFlightsPerDay', fmt: function (v) { return String(v); }, basis: ['Falcon 9 pad record: 45 hours. Starship’s shortest gap: 37 days'] },
+    { label: 'Days with flyable weather', key: 'weatherAvail', fmt: function (v) { return Math.round(v * 100) + '%'; }, basis: ['23% of launches slip at least once; SLC-37 review assumes 20% scrubs (', L('RocketLaunch.Live', U.scrub), ')'] },
+    { label: 'Launch attempts scrubbed', key: 'scrubRate', fmt: function (v) { return Math.round(v * 100) + '%'; }, basis: ['Eastern Range 1988 to 2000: 35% of countdowns scrubbed; SLC-37 planning allowance 20% (', L('NASASpaceflight', U.nsf37), ')'] },
+    { label: 'Chip supply ceiling, GW a year', key: 'chipCapGwYr', fmt: function (v) { return String(v); }, basis: ['World output about 20 GW in 2026, 43 GW forecast in 2027 (', L('SemiAnalysis', U.semi2027), ')'] },
+    { label: 'Cost contingency, excluding chips', key: 'contingency', fmt: function (v) { return Math.round(v * 100) + '%'; }, basis: ['Megaproject mean overruns: 73% for IT, 120% for nuclear (', L('Flyvbjerg data', U.flyv), ')'] },
+    { label: 'Terrestrial facility, $M per MW', key: 'terrFacilityPerMwM', fmt: function (v) { return String(v); }, basis: ['$10.7 to 16M (', L('JLL', U.jll), ', ', L('Turner & Townsend', U.tt), '). SpaceX’s own Colossus 2 figure was about $2.7M (', L('PitchBook', U.colossusS1), ')'] },
+    { label: 'Terrestrial power, $/MWh', key: 'terrUsdMwh', fmt: function (v) { return String(v); }, basis: ['Industrial average 9.5 cents/kWh; on-site gas $100 to 165 (', L('EIA', U.eia), ', ', L('RaboResearch', U.rabo), ')'] },
+    { label: 'Revenue, $M per MW-year', key: 'revPerMwM', fmt: function (v) { return String(v); }, basis: ['$12 to 13B per GW-year (', L('SemiAnalysis', U.semiSpace), '); CoreWeave $9M realised, $20 to 25M on new contracts (', L('Q3 call', U.coreweave), ')'] },
+    { label: 'Cost of capital', key: 'wacc', fmt: function (v) { return Math.round(v * 100) + '%'; }, basis: ['SemiAnalysis uses 15%; 10% taken as a blended rate'] }
+  ];
+
+  var sources = [
+    ['The plan', [['FCC acceptance notice', U.fcc], ['Grant terms (ppc.land)', U.ppc], ['Grant coverage (SiliconANGLE)', U.sa], ['SpaceX Starmind page', U.starmind], ['SpaceX S-1/A', U.s1], ['AI1 design (DCD)', U.dcd], ['AI1 design (Tom’s Hardware)', U.thAi1], ['Flux figures (Light Reading)', U.lr], ['Dwarkesh podcast', U.dwarkesh], ['Gigasat factory', U.gigasat], ['Chip cost per satellite (TechCrunch)', U.tcChips], ['Investor materials (Motley Fool)', U.fool], ['IPO (TechCrunch)', U.tcIpo]]],
+    ['Launch', [['Starship flight record', U.starship], ['Flight 15 (SpaceQ)', U.spaceq], ['Falcon 9 launch list', U.f9], ['2026 launch count (KeepTrack)', U.keeptrack], ['Falcon 9 stand-downs (Space.com)', U.standdown], ['Scrub statistics', U.scrub], ['LC-39A approval', U.nsf39a], ['SLC-37 approval', U.nsf37], ['FAA Starship at KSC', U.faaKsc], ['Propellant per flight (NextBigFuture)', U.nbf]]],
+    ['Satellite engineering', [['JPL bottom-up study (Turyshev)', U.jpl], ['Google Suncatcher paper', U.suncatcher], ['McCalip cost model', U.mccalip], ['ISS thermal control (NASA)', U.iss], ['Deployable radiators (NASA MARVL)', U.marvl], ['Space solar supply (PV Tech)', U.pvtech], ['GB200 rack (The Register)', U.rack], ['Rack pricing (Wing VC)', U.wing], ['Starlink unit economics', U.soh], ['Starlink statistics (McDowell)', U.mcdowell], ['Collision avoidance (Space.com)', U.dodge], ['Starlink production (GeekWire)', U.geekwire]]],
+    ['Supply chain', [['Terafab announcement', U.terafab20], ['Terafab phase 1', U.terafab], ['TSMC capacity (TrendForce)', U.trendforce], ['Fab build times (Exyte)', U.fabTime], ['Samsung Taylor (Electrek)', U.samsung], ['Tesla Fort Bend', U.fortbend], ['Jinko Shanxi precedent', U.jinko], ['Air separation, 15-month record (INOX)', U.inox], ['Largest oxygen plant (Sasol)', U.sasol], ['Starpipe', U.starpipe], ['Gigabay', U.gigabay], ['Noble gases (EU JRC)', U.jrc]]],
+    ['Terrestrial benchmarks', [['Bernstein cost per GW', U.bernstein], ['Morgan Stanley cost per GW', U.msGw], ['Epoch AI cost breakdown', U.epoch], ['SemiAnalysis capex per watt', U.semiCapex], ['JLL', U.jll], ['Turner & Townsend', U.tt], ['Colossus 2 cost disclosure', U.colossusS1], ['EIA power prices', U.eia], ['RaboResearch on-site power', U.rabo], ['Uptime PUE', U.uptime], ['Colossus 2 timeline (Epoch)', U.colossus2], ['Stargate Abilene (Epoch)', U.abilene], ['Turbine backlog', U.gev], ['IEA demand outlook', U.iea], ['SemiAnalysis 2027 outlook', U.semi2027], ['GPU rental prices', U.gpuRent], ['CoreWeave Q3 2026 call', U.coreweave], ['2026 capex totals', U.capex], ['Stargate progress (Epoch)', U.stargate]]],
+    ['Independent analyses', [['IEEE Spectrum', U.ieee], ['Google Research', U.googleBlog], ['Starcloud white paper', U.starcloud], ['Forethought', U.forethought], ['SemiAnalysis', U.semiSpace], ['Deutsche Bank', U.db], ['Bain', U.bain], ['Morgan Stanley', U.ms], ['BCG', U.bcg], ['ARK', U.ark], ['Morningstar', U.morningstar], ['Altman remarks', U.altman], ['ESO', U.eso], ['Astronomy impact (Space.com)', U.astro], ['Megaproject overruns (Flyvbjerg data)', U.flyv], ['GAO on NASA projects', U.gao], ['Kuiper milestone waiver', U.kuiper]]]
+  ];
+
+  var method = [
+    'Satellite. Array size follows from compute load plus bus loads, power-conversion losses, end-of-life degradation and eclipse. Radiator area follows from heat load and rejection flux. Mass is the sum of array, radiators and coolant loop, compute payload, bus, propellant and a growth allowance; cost is built the same way, with chips priced identically in orbit and on the ground.',
+    'Launch. Starship cost per flight falls with cumulative flights on a Wright curve to a floor. Failure rate falls the same way. Each failure grounds the fleet, so the share of the year cleared to fly is 1 / (1 + failure rate × flights per year × stand-down days / 365). Weather availability sets how many flights a pad delivers and so how many pads are needed. Scrubs raise attempts, not cost.',
+    'Campaign. Each year from 2027 to 2050 deploys the smallest of launch capacity, factory output, chip supply and the number still needed. Satellites are tracked by launch year, lose a fixed share each year to failure, and retire across the years either side of design life. Falcon 9 flies first while it is in the plan; Starship carries the rest. Fixed capital is sized to the peak rates each scenario reaches.',
+    'Comparison. Levelised cost divides the present value of capital and operating cost by the present value of working MW-years, so capacity lost to failures raises orbital cost. The terrestrial case buys the same chips on the same five-year cycle, writes its facility off over 15 years and pays for power. Return is the internal rate of return on one vintage held for its design life, with the facility’s remaining value credited to the ground case.',
+    'Limits. Prices are flat in real terms and demand is not modelled, so 120 GW is assumed to sell at today’s price. Starlink synergies, taxes, insurance and de-orbit liabilities are excluded. AI1 probably does not fit a Falcon 9 fairing, as Starlink V3 does not; Falcon 9 flights here assume a compatible variant. The programme cash flow carries no terminal value. Scenario values for bus cost, pad cost, vehicle lines and propellant plants are estimates where no figure has been published, and are marked as modelled in the tables. Company figures come from the linked reports; several FCC and S-1 details rest on press summaries of documents that could not be retrieved directly.'
+  ];
+
+  root.ODC_DATA = { ranges: ranges, gantt: gantt, dev: dev, lead: lead, third: third, thirdNote: thirdNote, feas: feas, feasProse: feasProse, assump: assump, sources: sources, method: method };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* Page logic: scenario state, bindings, figures and tables. */
+(function () {
+  'use strict';
+  var M = window.ODC, PP = window.ODC_PARAMS, V = window.Viz, F = V.F, D = window.ODC_DATA;
+  var SCN = ['spacex', 'base', 'conservative'];
+  var SHORT = { spacex: 'SpaceX stated', base: 'Base', conservative: 'Conservative' };
+  var SCOL = { spacex: 'var(--s2)', base: 'var(--s1)', conservative: 'var(--s3)' };
+  var MARKET = ['chipUsdKw', 'wacc', 'revPerMwM', 'terrUsdMwh', 'terrFacilityPerMwM'];
+  var state = { scn: 'base', own: {}, shared: {} };
+  var $ = function (id) { return document.getElementById(id); };
+  var KW_PER_GPU = 3.06;                                   // 220 kW rack / 72 GPUs
+
+  function evaluate(p) {
+    var camp = M.campaign(p), unit = M.unitEconomics(p, camp.fillAvgSsCostM, camp.fixedPerMwM);
+    return { p: p, camp: camp, unit: unit, led: M.marginLedger(p), sat: camp.sat };
+  }
+  function paramsFor(k) { return Object.assign({}, PP[k], state.shared, k === state.scn ? state.own : {}); }
+  var PRE = {}; SCN.forEach(function (k) { PRE[k] = evaluate(PP[k]); });
+  var E = {};
+
+  /* ---------- formats ---------- */
+  function usdM(x) { return '$' + (Math.abs(x) >= 100 ? F.sig(x, 3) : x.toFixed(1)) + 'M'; }
+  function usdB(x) { return F.usdB(x); }
+  function pct(x, d) { return (x * 100).toFixed(d === undefined ? 0 : d) + '%'; }
+  function irrTxt(x) { if (x === null || x === undefined) return 'n/a'; if (x <= -0.99) return 'below −99%'; return (x < 0 ? '−' : '') + Math.abs(x * 100).toFixed(0) + '%'; }
+  function tonnes(kg) { return (kg / 1000).toFixed(kg < 10000 ? 2 : 1) + ' t'; }
+
+  function summary(e) {
+    var c = e.camp, u = e.unit, p = e.p, o = u.orbital, g = u.terrestrial, mw = p.nSats * p.itKw / 1000;
+    var last = c.rows[c.rows.length - 1];
+    var beMwh = (g.energyYr + (o.lcoc - g.lcoc) * p.terrAvail) * 1e6 / (p.terrPue * 8760);
+    var firstGwRow = c.firstGwYear ? c.rows[c.firstGwYear - M.YEAR0] : null;
+    var firstGwUnit = firstGwRow ? M.unitEconomics(p, firstGwRow.ssCostM, c.fixedPerMwM) : null;
+    return {
+      e: e, full: c.fullYear, mw: mw, satKg: e.sat.mass.total, kwPerT: p.itKw / (e.sat.mass.total / 1000), kgPerKw: e.sat.kgPerKw,
+      satsPerFlight: c.satsPerSS, satsPerF9: c.satsPerF9, cumCapex: c.fill.capex, launchedToFill: c.fill.launched, flightsToFill: c.fill.ssFlights, f9ToFill: c.fill.f9Flights,
+      firstMillion: o.capex * mw / 1000, capexPerMw: o.capex, lcoc: o.lcoc, premium: u.premium, irr: o.irr, payback: o.payback,
+      replPerDay: e.led.replacementFlightsPerYr / 365, peakPerDay: c.peak.flights / 365, pads: Math.ceil(c.peakPads), steadyCapex: c.steadyCapex, steadyRevenue: c.steadyRevenue,
+      cumEnd: last.cum, breakeven: c.breakevenYear, drawdown: c.maxDrawdown, peakSats: c.peakOnOrbit, peakGw: c.peakOnOrbit * p.itKw / 1e6,
+      usdKg: o.usdPerKg, beMwh: beMwh, tco5: o.capex + 5 * o.opexYr, firstGwYear: c.firstGwYear, firstGwCapex: firstGwUnit ? firstGwUnit.orbital.capex : null,
+      gpuHr: o.lcoc * 1e6 / 8760 / 1000 * KW_PER_GPU, avgCap: o.avgCapacity, terr: g,
+      terrTco5: g.compute + (g.facility + g.power) * 5 / p.terrFacilityLife + 5 * (g.energyYr + g.opexYr), terrGpuHr: g.lcoc * 1e6 / 8760 / 1000 * KW_PER_GPU
+    };
+  }
+
+  /* ---------- text bindings (always the presets, so the prose stays true when sliders move) ---------- */
+  function bindText() {
+    var S = {}; SCN.forEach(function (k) { S[k] = summary(PRE[k]); });
+    var map = { sx: S.spacex, base: S.base, cons: S.conservative }, B = {};
+    Object.keys(map).forEach(function (k) {
+      var s = map[k];
+      B[k + '.fullYear'] = s.full ? String(s.full) : 'after 2050';
+      B[k + '.flightsToFill'] = F.int(Math.round(s.flightsToFill / 100) * 100);
+      B[k + '.cumCapexAtFull'] = usdB(s.cumCapex);
+      B[k + '.steadyCapex'] = s.steadyCapex ? usdB(s.steadyCapex) : 'n/a';
+      B[k + '.capexPerMw'] = usdM(s.capexPerMw);
+      B[k + '.premiumX'] = (1 + s.premium).toFixed(1) + '×';
+      B[k + '.irr'] = irrTxt(s.irr);
+      B[k + '.peakPerDay'] = F.sig(s.peakPerDay, 2);
+      B[k + '.pads'] = String(s.pads);
+      B[k + '.satT'] = tonnes(s.satKg);
+      B[k + '.kwPerT'] = F.sig(s.kwPerT, 2);
+      B[k + '.satsPerFlight'] = String(s.satsPerFlight);
+      B[k + '.cumEnd'] = usdB(s.cumEnd);
+      B[k + '.breakeven'] = s.breakeven ? String(s.breakeven) : 'no year before 2050';
+      B[k + '.drawdown'] = usdB(s.drawdown);
+    });
+    var g = S.base.terr;
+    B['terr.capex'] = usdM(g.capex); B['terr.facility'] = usdM(g.facility); B['terr.irr'] = irrTxt(g.irr); B['terr.payback'] = g.payback ? g.payback.toFixed(1) : 'n/a';
+    B.gwTotal = F.int(PP.base.nSats * PP.base.itKw / 1e6);
+    Array.prototype.forEach.call(document.querySelectorAll('[data-b]'), function (n) { var v = B[n.getAttribute('data-b')]; if (v !== undefined) n.textContent = v; });
+    return S;
+  }
+
+  /* ---------- sliders ---------- */
+  var SL = [
+    { g: 'Satellite' },
+    { k: 'itKw', l: 'Compute per satellite', min: 60, max: 250, step: 10, f: function (v) { return v + ' kW'; } },
+    { k: 'lifeYears', l: 'Design life', min: 3, max: 10, step: 1, f: function (v) { return v + ' yr'; } },
+    { k: 'arrayWkg', l: 'Solar array specific power', min: 50, max: 300, step: 10, f: function (v) { return v + ' W/kg'; } },
+    { k: 'radWm2', l: 'Radiator heat rejection', min: 200, max: 1600, step: 50, f: function (v) { return F.int(v) + ' W/m²'; } },
+    { k: 'computeKgPerKw', l: 'Compute payload mass', min: 2, max: 12, step: 0.2, f: function (v) { return v.toFixed(1) + ' kg/kW'; } },
+    { k: 'busUsdKg', l: 'Bus cost', min: 200, max: 2000, step: 50, f: function (v) { return '$' + F.int(v) + '/kg'; } },
+    { g: 'Launch' },
+    { k: 'ssPayloadT', l: 'Starship payload to orbit', min: 40, max: 200, step: 5, f: function (v) { return v + ' t'; } },
+    { k: 'ssCostFloorM', l: 'Starship mature cost per flight', min: 2, max: 60, step: 1, f: function (v) { return '$' + v + 'M'; } },
+    { k: 'ssGrowth', l: 'Flight-rate growth', min: 1.3, max: 5, step: 0.1, f: function (v) { return v.toFixed(1) + '× a year'; } },
+    { k: 'ssCapPerYr', l: 'Flight-rate ceiling', min: 1000, max: 40000, step: 500, f: function (v) { return F.int(v) + ' a year'; } },
+    { k: 'f9PerYr', l: 'Falcon 9 flights for this programme', min: 0, max: 165, step: 1, f: function (v) { return v + ' a year'; } },
+    { k: 'ssFailFloor', l: 'Mature launch failure rate', min: 0.0005, max: 0.03, step: 0.0005, f: function (v) { return (v * 100).toFixed(2) + '%'; } },
+    { k: 'standdownDays', l: 'Stand-down after a failure', min: 0, max: 21, step: 1, f: function (v) { return v + ' days'; } },
+    { k: 'weatherAvail', l: 'Days with flyable weather', min: 0.5, max: 0.95, step: 0.05, f: function (v) { return pct(v); } },
+    { g: 'Reliability and supply' },
+    { k: 'satFailPerYr', l: 'Satellite failures', min: 0, max: 0.06, step: 0.005, f: function (v) { return (v * 100).toFixed(1) + '% a year'; } },
+    { k: 'computeDegPerYr', l: 'Compute lost to node failures', min: 0, max: 0.12, step: 0.01, f: function (v) { return pct(v) + ' a year'; } },
+    { k: 'infantMort', l: 'Dead on arrival', min: 0, max: 0.08, step: 0.01, f: function (v) { return pct(v); } },
+    { k: 'chipCapGwYr', l: 'Chip supply ceiling', min: 5, max: 120, step: 5, f: function (v) { return v + ' GW a year'; } },
+    { k: 'contingency', l: 'Cost contingency', min: 0, max: 1, step: 0.05, f: function (v) { return pct(v); } },
+    { g: 'Market (applies to all scenarios)' },
+    { k: 'chipUsdKw', l: 'Compute hardware', min: 15000, max: 45000, step: 1000, f: function (v) { return '$' + (v / 1000).toFixed(0) + 'M/MW'; } },
+    { k: 'revPerMwM', l: 'Revenue', min: 6, max: 30, step: 1, f: function (v) { return '$' + v + 'M per MW-yr'; } },
+    { k: 'wacc', l: 'Cost of capital', min: 0.05, max: 0.15, step: 0.01, f: function (v) { return pct(v); } },
+    { k: 'terrUsdMwh', l: 'Terrestrial power price', min: 30, max: 250, step: 5, f: function (v) { return '$' + v + '/MWh'; } },
+    { k: 'terrFacilityPerMwM', l: 'Terrestrial facility cost', min: 3, max: 18, step: 0.5, f: function (v) { return '$' + v.toFixed(1) + 'M/MW'; } }
+  ];
+  function buildSliders() {
+    var host = $('sl-grid');
+    SL.forEach(function (s) {
+      if (s.g) { V.H('div', { class: 'sl-group' }, host, s.g); return; }
+      var w = V.H('div', { class: 'sl' }, host);
+      V.H('label', { for: 'sl-' + s.k }, w, s.l);
+      V.H('output', { id: 'out-' + s.k, for: 'sl-' + s.k }, w);
+      var inp = V.H('input', { type: 'range', id: 'sl-' + s.k, min: s.min, max: s.max, step: s.step }, w);
+      inp.addEventListener('input', function () {
+        var v = parseFloat(inp.value);
+        if (MARKET.indexOf(s.k) >= 0) state.shared[s.k] = v; else state.own[s.k] = v;
+        $('out-' + s.k).textContent = s.f(v); schedule();
+      });
+    });
+  }
+  function syncSliders() {
+    var p = paramsFor(state.scn);
+    SL.forEach(function (s) { if (s.g) return; var inp = $('sl-' + s.k); inp.value = p[s.k]; $('out-' + s.k).textContent = s.f(p[s.k]); });
+    var edited = Object.keys(state.own).length + Object.keys(state.shared).length > 0;
+    $('edited').hidden = !edited; $('reset').hidden = !edited;
+  }
+  var timer = null;
+  function schedule() { clearTimeout(timer); timer = setTimeout(function () { syncSliders(); render(); }, 70); }
+
+  /* ---------- figure helpers ---------- */
+  function fig(id) { var f = $(id); return { plot: f.querySelector('[data-plot]'), plot2: f.querySelector('[data-plot2]'), legend: f.querySelector('[data-legend]'), table: f.querySelector('[data-table]') }; }
+  function scnLabel(k) { return SHORT[k] + (k === state.scn && Object.keys(state.own).length ? ' (edited)' : ''); }
+  function setRows(tbodyHost, rows) {
+    var tb = tbodyHost.querySelector('tbody'); V.clear(tb);
+    rows.forEach(function (r) {
+      var tr = V.H('tr', null, tb);
+      r.forEach(function (c, i) {
+        var cell = V.H(i === 0 ? 'th' : 'td', i === 0 ? { scope: 'row' } : null, tr);
+        if (c && c.num !== undefined) { cell.className = 'num'; cell.textContent = c.num; }
+        else if (c && c.html) { c.html(cell); }
+        else cell.textContent = c === null || c === undefined ? '' : String(c);
+      });
+    });
+  }
+  function linkify(cell, parts) {                             // parts: strings and [text, url] pairs
+    parts.forEach(function (p) { if (typeof p === 'string') cell.appendChild(document.createTextNode(p)); else { var a = V.H('a', { href: p[1] }, cell, p[0]); a.rel = 'noopener'; } });
+  }
+
+  /* ---------- render ---------- */
+  function render() {
+    SCN.forEach(function (k) { E[k] = evaluate(paramsFor(k)); });
+    var S = {}; SCN.forEach(function (k) { S[k] = summary(E[k]); });
+    var cur = S[state.scn], e = E[state.scn], p = e.p, c = e.camp, g = cur.terr;
+
+    /* tiles */
+    $('k-hero').textContent = usdB(cur.cumCapex);
+    $('k-hero-sub').textContent = cur.full
+      ? 'Reached in ' + cur.full + ' after launching ' + F.sig(cur.launchedToFill / 1e6, 3) + ' million satellites, because early ones age out during the ramp. One million satellites bought once would cost ' + usdB(cur.firstMillion) + '.'
+      : 'Spent to 2050 without reaching one million. The fleet peaks at ' + F.int(Math.round(cur.peakSats / 100) * 100) + ' satellites (' + F.sig(cur.peakGw, 2) + ' GW) because replacements absorb all launch capacity.';
+    $('k-capex').textContent = usdM(cur.capexPerMw);
+    $('k-capex-sub').textContent = 'Terrestrial: ' + usdM(g.capex) + '. One GW in orbit: ' + usdB(cur.capexPerMw) + ' against ' + usdB(g.capex) + '.';
+    $('k-lcoc').textContent = usdM(cur.lcoc);
+    $('k-lcoc-sub').textContent = (cur.premium >= 0 ? F.spct(cur.premium) + ' against ' : F.spct(cur.premium) + ' against ') + usdM(g.lcoc) + ' on the ground. About $' + cur.gpuHr.toFixed(2) + ' per GPU-hour against $' + cur.terrGpuHr.toFixed(2) + '.';
+    $('k-day').textContent = F.sig(cur.replPerDay, 2);
+    $('k-day-sub').textContent = (cur.full ? 'Peak year ' : 'This scenario only reaches ') + F.sig(cur.peakPerDay, 2) + ' a day from ' + cur.pads + ' pads, ' + cur.satsPerFlight + ' satellites a flight. Licensed today: 145 a year, or 0.4 a day.';
+    $('k-year').textContent = cur.full ? String(cur.full) : 'Not by 2050';
+    $('k-year-sub').textContent = 'FCC milestone: November 2040. On orbit at end-2040: ' + F.int(Math.round(c.satsAt(2040) / 1000) * 1000) + '. First GW online: ' + (cur.firstGwYear || 'not by 2050') + '.';
+    $('k-irr').textContent = irrTxt(cur.irr);
+    $('k-irr-sub').textContent = 'Same chips on the ground: ' + irrTxt(g.irr) + ', paid back in ' + (g.payback ? g.payback.toFixed(1) : 'n/a') + ' years. In orbit: ' + (cur.payback ? 'paid back in ' + cur.payback.toFixed(1) + ' years.' : 'not paid back within the ' + Math.round(p.lifeYears) + '-year life.');
+
+    /* mass budget */
+    var f1 = fig('fig-mass');
+    V.hstack(f1.plot, { rows: SCN.map(function (k) { var m = E[k].sat.mass; return { label: scnLabel(k), sub: F.sig(E[k].p.itKw / (m.total / 1000), 2) + ' kW per tonne', values: { compute: m.compute, thermal: m.thermal, solar: m.solar, bus: m.bus + m.battery, prop: m.propellant, margin: m.margin } }; }),
+      series: [{ key: 'compute', label: 'Compute payload', color: 'var(--s1)' }, { key: 'thermal', label: 'Radiators and coolant loop', color: 'var(--s2)' }, { key: 'solar', label: 'Solar array', color: 'var(--s3)' }, { key: 'bus', label: 'Bus, structure, batteries', color: 'var(--s4)' }, { key: 'prop', label: 'Propellant', color: 'var(--s5)' }, { key: 'margin', label: 'Mass growth allowance', color: 'var(--ref)' }],
+      fmt: function (v) { return F.int(v) + ' kg'; }, tickFmt: function (t) { return F.int(t); }, legendEl: f1.legend, tableEl: f1.table, rowHead: 'Scenario', aria: 'Satellite mass by subsystem for three scenarios' });
+
+    /* unit cost */
+    var f2 = fig('fig-unit');
+    V.hstack(f2.plot, { rows: SCN.map(function (k) { var q = E[k].sat.cost; return { label: scnLabel(k), values: { compute: q.compute / 1e6, thermal: q.thermal / 1e6, solar: q.solar / 1e6, bus: q.bus / 1e6, ait: q.ait / 1e6 } }; }),
+      series: [{ key: 'compute', label: 'Compute hardware', color: 'var(--s1)' }, { key: 'thermal', label: 'Thermal', color: 'var(--s2)' }, { key: 'solar', label: 'Solar array', color: 'var(--s3)' }, { key: 'bus', label: 'Bus and avionics', color: 'var(--s4)' }, { key: 'ait', label: 'Integration and test', color: 'var(--s5)' }],
+      fmt: function (v) { return '$' + v.toFixed(2) + 'M'; }, tickFmt: function (t) { return '$' + t + 'M'; }, legendEl: f2.legend, tableEl: f2.table, rowHead: 'Scenario', padRight: 70, aria: 'Satellite unit cost by component' });
+
+    /* margin ledger */
+    var f3 = fig('fig-ledger'), steps = e.led.steps;
+    V.hbars(f3.plot, { rows: steps.map(function (s, i) { return { label: s.label, value: s.flights, delta: i ? F.spct(s.flights / steps[i - 1].flights - 1) : '' }; }), color: 'var(--s1)', fmt: function (v) { return F.int(Math.round(v / 10) * 10); }, unit: 'Starship flights', tableEl: f3.table, rowHead: 'Allowance', padRight: 110, aria: 'Starship flights needed as each margin is added' });
+    $('ledger-note').textContent = 'At ' + e.led.satsPerFlight + ' satellites per flight. Holding the constellation then takes ' + F.int(Math.round(e.led.replacementFlightsPerYr / 10) * 10) + ' flights a year (' + F.sig(e.led.replacementFlightsPerYr / 365, 2) + ' a day), or ' + F.sig(e.led.attemptsPerYr / 365, 2) + ' launch attempts a day once a ' + pct(p.scrubRate) + ' scrub rate is counted.';
+
+    /* cadence */
+    var f4 = fig('fig-cadence'), yrs = c.rows.map(function (r) { return String(r.year); });
+    var cadCfg = function (rows, h) { return { x: rows.map(function (r) { return String(r.year); }), height: h, series: [{ key: 'ss', label: 'Starship', color: 'var(--s1)', values: rows.map(function (r) { return r.ssPerDay; }) }, { key: 'f9', label: 'Falcon 9', color: 'var(--s2)', values: rows.map(function (r) { return r.f9PerDay; }) }],
+      fmt: function (v) { return v >= 10 ? v.toFixed(1) : v.toFixed(2); }, noteAt: function (i) { var r = rows[i]; return F.int(r.ssFlights) + ' Starship and ' + r.f9Flights + ' Falcon 9 flights, ' + F.int(r.launched) + ' satellites. ' + r.attemptsPerDay.toFixed(1) + ' attempts a day with scrubs; fleet cleared to fly ' + pct(r.flyShare) + ' of the year; limited by ' + r.binding + '.'; } }; };
+    var full = cadCfg(c.rows, 300); full.legendEl = f4.legend; full.tableEl = f4.table; full.marks = c.fullYear ? [{ x: String(c.fullYear), label: 'One million on orbit' }] : []; full.aria = 'Launches per day by vehicle, 2027 to 2050';
+    V.columns(f4.plot, full);
+    V.columns(f4.plot2, Object.assign(cadCfg(c.rows.slice(0, 6), 220), { aria: 'Launches per day by vehicle, bridge years' }));
+    var pk = c.rows.reduce(function (a, r) { return r.ssFlights > a.ssFlights ? r : a; }, c.rows[0]);
+    $('cadence-sub').textContent = 'Average launches per day in each year. Peak: ' + F.sig(pk.ssPerDay, 3) + ' Starship launches a day in ' + pk.year + ' (' + F.int(pk.ssFlights) + ' in the year). Lower panel: the Falcon 9 bridge years on their own scale.';
+    $('cadence-note').textContent = 'On flyable days the peak-year rate is ' + F.sig(pk.peakDayRate, 2) + ' launches, because weather closes ' + pct(1 - p.weatherAvail) + ' of days and post-failure stand-downs take ' + pct(1 - pk.flyShare) + ' of the year. Expected launch failures in the peak year: ' + F.sig(pk.expectedFailures, 2) + '.' + (c.fullYear && p.lifeYears <= 6 && (c.fullYear - (c.firstGwYear || c.fullYear)) <= 4 ? ' A fast fill produces a replacement echo: the whole fleet ages out together about every ' + Math.round(p.lifeYears) + ' years.' : '');
+
+    /* satellites on orbit */
+    var f5 = fig('fig-orbit'), ms = yrs.map(function (y) { return { '2033': 0.001, '2035': 100, '2038': 500, '2040': 1000 }[y] !== undefined ? { '2033': 0.001, '2035': 100, '2038': 500, '2040': 1000 }[y] : null; });
+    V.lines(f5.plot, { x: yrs, series: SCN.map(function (k) { return { label: scnLabel(k), color: SCOL[k], values: E[k].camp.rows.map(function (r) { return r.alive / 1000; }) }; }).concat([{ label: 'FCC milestones', color: 'var(--ref)', values: ms }]),
+      fmt: function (v) { return F.int(v) + 'K'; }, tickFmt: function (t) { return t >= 1000 ? (t / 1000) + 'M' : (t === 0 ? '0' : F.int(t) + 'K'); }, endFmt: function (v) { return v >= 999.5 ? '1.0M' : F.sig(v, 2) + 'K'; }, legendEl: f5.legend, tableEl: f5.table, height: 300, aria: 'Working satellites on orbit by year' });
+
+    /* binding-constraint strip */
+    var strip = $('strip'); V.clear(strip);
+    var BC = { launch: ['Launch', 'var(--s1)'], factory: ['Factory', 'var(--s2)'], chips: ['Chips', 'var(--s3)'], demand: ['Fully supplied', 'var(--ref)'], none: ['Nothing flying', 'var(--line)'] };
+    c.rows.forEach(function (r) { var s = V.H('span', { title: r.year + ': ' + BC[r.binding][0] }, strip); V.H('b', null, s, "'" + String(r.year).slice(2)); var i = V.H('i', null, s); i.style.background = BC[r.binding][1]; });
+    V.legend($('strip-legend'), Object.keys(BC).map(function (k) { return { label: BC[k][0], color: BC[k][1] }; }));
+    setRows($('tbl-range'), [
+      ['Starship flights a year', { num: F.int(pk.ssFlights) }, { num: '4 flown, 145 licensed' }],
+      ['Launch pads', { num: String(cur.pads) }, { num: '1 operational, 4 in work' }],
+      ['Liquid oxygen', { num: F.sig(pk.ssFlights * 4100 / 1e6, 2) + ' Mt a year' }, { num: 'largest plant: 1.8 Mt' }],
+      ['Liquid methane', { num: F.sig(pk.ssFlights * 1150 / 1e6, 2) + ' Mt a year' }, { num: '' }],
+      ['Expected launch failures', { num: F.sig(pk.expectedFailures, 2) + ' a year' }, { num: '' }],
+      ['Mass to orbit', { num: F.sig(pk.tonnes / 1e6, 2) + ' Mt a year' }, { num: '~2,200 t (Falcon 9, 2025)' }]
+    ]);
+
+    /* capex per MW */
+    var f6 = fig('fig-capex');
+    var capRows = SCN.map(function (k) { var o = E[k].unit.orbital; return { label: scnLabel(k), sub: '$' + F.int(o.usdPerKg) + '/kg launch', values: { compute: o.compute, platform: o.platform, launch: o.launch, losses: o.losses, ground: o.ground + o.fixed, cont: o.contingency } }; });
+    capRows.push({ label: 'Terrestrial', sub: 'servers plus facility', values: { compute: g.compute, platform: g.facility + g.power } });
+    V.hstack(f6.plot, { rows: capRows, series: [{ key: 'compute', label: 'Compute hardware', color: 'var(--s1)' }, { key: 'platform', label: 'Satellite platform (orbit) or facility (ground)', color: 'var(--s2)' }, { key: 'launch', label: 'Launch', color: 'var(--s3)' }, { key: 'losses', label: 'Losses and spares', color: 'var(--s4)' }, { key: 'ground', label: 'Ground segment and fixed infrastructure', color: 'var(--s5)' }, { key: 'cont', label: 'Contingency', color: 'var(--s7)' }],
+      fmt: function (v) { return '$' + v.toFixed(1) + 'M'; }, tickFmt: function (t) { return '$' + t + 'M'; }, legendEl: f6.legend, tableEl: f6.table, rowHead: 'Case', padRight: 76, aria: 'Up-front cost per megawatt, orbital scenarios and terrestrial' });
+
+    /* comparable metrics */
+    var T = S.base.terr, col = function (fn) { return SCN.map(function (k) { return { num: fn(S[k]) }; }); };
+    setRows($('tbl-metrics'), [
+      ['Up-front cost per MW of IT load'].concat(col(function (s) { return usdM(s.capexPerMw); })).concat([{ num: usdM(T.capex) }]),
+      ['Up-front cost of 1 GW'].concat(col(function (s) { return usdB(s.capexPerMw); })).concat([{ num: usdB(T.capex) }]),
+      ['First GW: year online, cost at that year’s launch price'].concat(col(function (s) { return s.firstGwYear ? s.firstGwYear + ', ' + usdB(s.firstGwCapex) : 'not by 2050'; })).concat([{ num: '18 to 29 months' }]),
+      ['Five-year total cost of ownership per MW'].concat(col(function (s) { return usdM(s.tco5); })).concat([{ num: usdM(S.base.terrTco5) }]),
+      ['Levelised cost per delivered MW-year'].concat(col(function (s) { return usdM(s.lcoc); })).concat([{ num: usdM(T.lcoc) }]),
+      ['Cost per GPU-hour'].concat(col(function (s) { return '$' + s.gpuHr.toFixed(2); })).concat([{ num: '$' + S.base.terrGpuHr.toFixed(2) }]),
+      ['Nameplate capacity delivered over life'].concat(col(function (s) { return pct(s.avgCap); })).concat([{ num: pct(PP.base.terrAvail) }]),
+      ['Ground power price above which orbit is cheaper'].concat(col(function (s) { return s.beMwh <= 0 ? 'any price' : '$' + F.int(Math.round(s.beMwh / 5) * 5) + '/MWh'; })).concat([{ num: 'pays $' + paramsFor('base').terrUsdMwh }]),
+      ['Return on one vintage (IRR)'].concat(col(function (s) { return irrTxt(s.irr); })).concat([{ num: irrTxt(T.irr) }]),
+      ['Payback'].concat(col(function (s) { return s.payback ? s.payback.toFixed(1) + ' yr' : 'never'; })).concat([{ num: T.payback ? T.payback.toFixed(1) + ' yr' : 'never' }]),
+      ['Launch price, average over first fill'].concat(col(function (s) { return '$' + F.int(s.usdKg) + '/kg'; })).concat([{ num: '' }])
+    ]);
+
+    /* cost of next MW by year */
+    var f7 = fig('fig-curve'), fx = c.fixedPerMwM;
+    V.lines(f7.plot, { x: yrs, series: [{ label: scnLabel(state.scn), color: SCOL[state.scn], values: c.rows.map(function (r) { return M.unitEconomics(p, r.ssCostM, fx).orbital.capex; }) }, { label: 'Terrestrial', color: 'var(--ref)', values: c.rows.map(function () { return g.capex; }) }],
+      fmt: function (v) { return usdM(v); }, tickFmt: function (t) { return '$' + t + 'M'; }, legendEl: f7.legend, tableEl: f7.table, height: 280, noteAt: function (i) { return 'Starship at $' + c.rows[i].ssCostM.toFixed(0) + 'M a flight, $' + F.int(c.rows[i].usdPerKg) + '/kg'; }, aria: 'Up-front cost per orbital megawatt by year against terrestrial' });
+
+    /* programme spend */
+    var f8 = fig('fig-spend');
+    V.columns(f8.plot, { x: yrs, height: 280, series: [
+      { key: 'chips', label: 'Compute hardware', color: 'var(--s1)', values: c.rows.map(function (r) { return r.capSat - r.capPlatform; }) },
+      { key: 'plat', label: 'Satellite platform', color: 'var(--s2)', values: c.rows.map(function (r) { return r.capPlatform; }) },
+      { key: 'launch', label: 'Launch', color: 'var(--s3)', values: c.rows.map(function (r) { return r.capLaunch; }) },
+      { key: 'fixed', label: 'Ground and fixed infrastructure', color: 'var(--s5)', values: c.rows.map(function (r) { return r.capGround + r.capFixed; }) },
+      { key: 'cont', label: 'Contingency', color: 'var(--s7)', values: c.rows.map(function (r) { return r.contingency; }) }],
+      line: { label: 'Revenue', color: 'var(--ink)', values: c.rows.map(function (r) { return r.revenue; }) },
+      fmt: function (v) { return usdB(v); }, tickFmt: function (t) { return t >= 1000 ? '$' + (t / 1000) + 'T' : '$' + t + 'B'; }, legendEl: f8.legend, tableEl: f8.table, aria: 'Programme capital spending by year and component, with revenue' });
+
+    /* cumulative cash */
+    var f9 = fig('fig-cash');
+    V.lines(f9.plot, { x: yrs, series: SCN.map(function (k) { return { label: scnLabel(k), color: SCOL[k], values: E[k].camp.rows.map(function (r) { return r.cum / 1000; }) }; }),
+      fmt: function (v) { return (v < 0 ? '−' : '') + '$' + Math.abs(v).toFixed(Math.abs(v) < 10 ? 2 : 1) + 'T'; }, tickFmt: function (t) { return (t < 0 ? '−' : '') + '$' + Math.abs(t) + 'T'; }, legendEl: f9.legend, tableEl: f9.table, height: 300, aria: 'Cumulative programme cash flow by scenario' });
+
+    /* Monte Carlo */
+    var f10 = fig('fig-mc'), draws = M.monteCarlo(p, D.ranges, c.fillAvgSsCostM, fx, 4000, 20261204), prem = draws.map(function (d) { return d.premium; }).sort(function (a, b) { return a - b; });
+    var q = function (x) { return prem[Math.min(prem.length - 1, Math.floor(x * prem.length))]; }, win = prem.filter(function (v) { return v <= 0; }).length / prem.length;
+    V.histo(f10.plot, { values: prem, lo: -0.5, hi: 4, bins: 36, split: 0, color: 'var(--ref)', goodColor: 'var(--s1)', fmt: function (v) { return F.spct(v); }, ticks: [-0.5, 0, 1, 2, 3, 4], xLabel: 'Orbital levelised cost relative to terrestrial',
+      refs: [{ value: 0, label: 'Parity', strong: true }, { value: q(0.5), label: 'Median ' + F.spct(q(0.5)) }], tableEl: f10.table, aria: 'Distribution of orbital cost premium over terrestrial' });
+    $('mc-sub').textContent = 'Orbit is cheaper than the ground in ' + (win < 0.00025 ? 'none' : (win * 100).toFixed(win < 0.1 ? 1 : 0) + '%') + ' of the draws. Median premium ' + F.spct(q(0.5)) + '; 10th to 90th percentile ' + F.spct(q(0.1)) + ' to ' + F.spct(q(0.9)) + '.';
+
+    /* breakeven map */
+    var f11 = fig('fig-heat'), xs = [25, 35, 50, 70, 100, 140, 200, 280, 400, 560, 800, 1100, 1600], ys = [10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60], baseKg = e.sat.kgPerKw;
+    var premAt = function (usdKg, kg) { return M.unitAtUsdKg(Object.assign({}, p, { massScale: kg / baseKg }), usdKg, fx).premium; };
+    var bins = [[-0.2, 'var(--hb2)', 'Over 20% cheaper'], [-0.05, 'var(--hb1)', '5 to 20% cheaper'], [0.05, 'var(--h0)', 'Within 5%'], [0.25, 'var(--hr1)', '5 to 25% dearer'], [0.5, 'var(--hr2)', '25 to 50%'], [1, 'var(--hr3)', '50 to 100%'], [2, 'var(--hr4)', '100 to 200%'], [Infinity, 'var(--hr5)', 'Over 200%']];
+    var colorOf = function (v) { for (var i = 0; i < bins.length; i++) if (v < bins[i][0]) return bins[i][1]; return bins[bins.length - 1][1]; };
+    var lx = function (v) { return Math.log(v / xs[0]) / Math.log(xs[xs.length - 1] / xs[0]); };
+    V.heat(f11.plot, { xs: xs, ys: ys, f: premAt, color: colorOf, xFmt: function (v) { return '$' + F.int(v); }, yFmt: function (v) { return String(v); }, cellFmt: function (v) { return F.spct(v); }, xLabel: 'Launch price, $ per kg', yLabel: 'Satellite mass, kg per kW',
+      xPos: function (v) { return (lx(v) * (xs.length - 1) + 0.5) / xs.length; }, yPos: function (v) { return ((v - ys[0]) / (ys[ys.length - 1] - ys[0]) * (ys.length - 1) + 0.5) / ys.length; },
+      markers: SCN.map(function (k) { return { x: S[k].usdKg, y: S[k].kgPerKw, label: SHORT[k] + ' ' + F.spct(S[k].premium) }; }),
+      tip: function (x, y, v) { return { title: '$' + F.int(x) + '/kg, ' + y + ' kg/kW', rows: [{ value: F.spct(v), label: 'orbital cost against terrestrial' }], note: Math.floor(p.ssPayloadT * 1000 * p.packing / (y * p.itKw)) + ' satellites per Starship' }; }, tableEl: f11.table, aria: 'Orbital cost premium by launch price and satellite mass' });
+    V.legend($('heat-legend'), bins.map(function (b) { return { label: b[2], color: b[1] }; }));
+    var free = premAt(0.001, baseKg), note;
+    if (free > 0) note = 'At this scenario’s satellite mass (' + F.sig(baseKg, 2) + ' kg/kW) no launch price reaches parity: with free launch orbit is still ' + F.spct(free).replace('+', '') + ' dearer, because the satellite platform and lost capacity cost more than the building and power bill they replace.';
+    else { var lo = 0.001, hi = 5000; if (premAt(hi, baseKg) < 0) note = 'At this scenario’s satellite mass orbit is cheaper at any launch price on the chart.'; else { for (var it = 0; it < 50; it++) { var mid = Math.sqrt(lo * hi); if (premAt(mid, baseKg) > 0) hi = mid; else lo = mid; } note = 'At this scenario’s satellite mass (' + F.sig(baseKg, 2) + ' kg/kW) orbit reaches parity when launch falls below about $' + F.int(Math.round(lo / 5) * 5) + '/kg.'; } }
+    $('heat-note').textContent = note + ' Cell colours hold every other assumption at the selected scenario. Circles place the three scenarios at their own mass and average launch price, labelled with their own result. Platform cost is assumed to scale with mass.';
+
+    /* tornado */
+    var f12 = fig('fig-tornado'), sens = M.sensitivity(p, D.ranges, c.fillAvgSsCostM, fx);
+    V.tornado(f12.plot, { base: sens.base, rows: sens.rows.slice(0, 12), fmt: function (v) { return F.spct(v); }, zero: 0, zeroLabel: 'Parity', goodColor: 'var(--s1)', badColor: 'var(--s8)', tableEl: f12.table, aria: 'Sensitivity of the orbital cost premium to each assumption' });
+    V.legend(f12.legend, [{ label: 'Favourable to orbit', color: 'var(--s1)' }, { label: 'Unfavourable to orbit', color: 'var(--s8)' }]);
+  }
+
+  /* ---------- static tables ---------- */
+  function staticTables(S) {
+    var P3 = SCN.map(function (k) { return PP[k]; });
+    var row3 = function (label, fn) { return [label].concat(P3.map(function (p) { return { num: fn(p) }; })); };
+    setRows($('tbl-subsys'), [
+      row3('Solar array, W/kg', function (p) { return String(p.arrayWkg); }),
+      row3('Array degradation, % a year', function (p) { return (p.arrayDegPerYr * 100).toFixed(0); }),
+      row3('Radiator rejection, W/m²', function (p) { return F.int(p.radWm2); }),
+      row3('Radiator areal mass, kg/m²', function (p) { return String(p.radKgM2); }),
+      row3('Coolant loop, kg/kW', function (p) { return p.loopKgPerKw.toFixed(1); }),
+      row3('Compute payload, kg/kW', function (p) { return p.computeKgPerKw.toFixed(1); }),
+      row3('Bus share of payload mass', function (p) { return pct(p.busFrac); }),
+      row3('Mass growth allowance', function (p) { return pct(p.massMargin); }),
+      ['Result: satellite mass'].concat(SCN.map(function (k) { return { num: tonnes(PRE[k].sat.mass.total) }; })),
+      ['Result: radiator area, m²'].concat(SCN.map(function (k) { return { num: F.int(PRE[k].sat.radM2) }; })),
+      ['Result: array area, m²'].concat(SCN.map(function (k) { return { num: F.int(PRE[k].sat.arrayM2) }; }))
+    ]);
+    setRows($('tbl-margins'), [
+      row3('Starship failure rate, mature', function (p) { return (p.ssFailFloor * 100).toFixed(1) + '%'; }),
+      row3('Starship failure rate, first programme flights', function (p) { return pct(p.ssFail0); }),
+      row3('Falcon 9 failure rate', function (p) { return (p.f9Fail * 100).toFixed(1) + '%'; }),
+      row3('Stand-down after each failure', function (p) { return p.standdownDays + ' d'; }),
+      row3('Launch attempts scrubbed', function (p) { return pct(p.scrubRate); }),
+      row3('Days with flyable weather', function (p) { return pct(p.weatherAvail); }),
+      row3('Payload lost to packing and dispensers', function (p) { return pct(1 - p.packing); }),
+      row3('Satellites dead on arrival', function (p) { return pct(p.infantMort); }),
+      row3('Satellite failures per year', function (p) { return (p.satFailPerYr * 100).toFixed(1) + '%'; }),
+      row3('Compute lost per year, unrepairable', function (p) { return pct(p.computeDegPerYr); }),
+      row3('Mass growth allowance', function (p) { return pct(p.massMargin); }),
+      row3('Cost contingency, excluding chips', function (p) { return pct(p.contingency); })
+    ]);
+    setRows($('tbl-dev'), D.dev.map(function (r) { return r; }));
+    setRows($('tbl-lead'), D.lead(S).map(function (r) { return r.map(function (c) { return Array.isArray(c) ? { html: function (cell) { linkify(cell, c); } } : c; }); }));
+    setRows($('tbl-third'), D.third.map(function (r) { return r.map(function (c, i) { return i === 0 ? { html: function (cell) { linkify(cell, [c]); } } : c; }); }));
+    setRows($('tbl-feas'), D.feas(S).map(function (r) { return [r[0], { html: function (cell) { var s = V.H('span', { class: 'pill ' + r[1] }, cell); V.H('i', null, s); s.appendChild(document.createTextNode(r[2])); } }, Array.isArray(r[3]) ? { html: function (cell) { linkify(cell, r[3]); } } : r[3]]; }));
+    setRows($('tbl-assump'), D.assump.map(function (a) { return [a.label].concat(P3.map(function (p) { return { num: a.fmt(p[a.key], p) }; })).concat([{ html: function (cell) { linkify(cell, a.basis); } }]); }));
+    var src = $('src-list'); D.sources.forEach(function (grp) { var pEl = V.H('p', { style: 'max-width:none;margin-bottom:10px' }, src); V.H('b', null, pEl, grp[0] + ': '); grp[1].forEach(function (s, i) { if (i) pEl.appendChild(document.createTextNode(' · ')); var a = V.H('a', { href: s[1] }, pEl, s[0]); a.rel = 'noopener'; }); });
+    $('third-note').textContent = D.thirdNote(S);
+    var fp = $('feas-prose'); D.feasProse(S).forEach(function (t) { V.H('p', null, fp, t); });
+    var mp = $('method-prose'); D.method.forEach(function (t) { var i = t.indexOf('. '), pEl = V.H('p', null, mp); V.H('b', null, pEl, t.slice(0, i + 1)); pEl.appendChild(document.createTextNode(t.slice(i + 1))); });
+  }
+
+  function gantt() {
+    var f = fig('fig-gantt');
+    V.gantt(f.plot, { groups: D.gantt, from: 2026, to: 2041.5, now: 2026.92, nowLabel: 'Dec 2026', legendEl: f.legend, tableEl: f.table,
+      fmtT: function (t) { var y = Math.floor(t + 1e-9), m = Math.min(11, Math.round((t - y) * 12)); return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m] + ' ' + y; }, aria: 'Schedule of long-lead items from 2026 to 2041' });
+  }
+
+  /* ---------- wiring ---------- */
+  function setScenario(k) {
+    state.scn = k; state.own = {};
+    SCN.forEach(function (s) { $('scn-' + s).setAttribute('aria-checked', s === k ? 'true' : 'false'); });
+    syncSliders(); render();
+  }
+  function init() {
+    var cad = $('fig-cadence'), second = V.H('div', { class: 'viz-plot', 'data-plot2': '' }); cad.querySelector('[data-plot]').insertAdjacentElement('afterend', second);
+    var cap = V.H('p', { class: 'fig-sub', style: 'margin:14px 0 4px' }, null, 'Bridge years, 2027 to 2032'); second.insertAdjacentElement('beforebegin', cap);
+    buildSliders();
+    var S = bindText(); staticTables(S); gantt();
+    SCN.forEach(function (s) { $('scn-' + s).addEventListener('click', function () { setScenario(s); }); });
+    $('toggle-assump').addEventListener('click', function () { var h = $('assump'), open = h.hidden; h.hidden = !open; this.setAttribute('aria-expanded', open ? 'true' : 'false'); });
+    $('reset').addEventListener('click', function () { state.own = {}; state.shared = {}; syncSliders(); render(); });
+    syncSliders(); render();
+    var rt = null, lastW = window.innerWidth;
+    window.addEventListener('resize', function () { if (window.innerWidth === lastW) return; lastW = window.innerWidth; clearTimeout(rt); rt = setTimeout(function () { render(); gantt(); }, 150); });
+    window.addEventListener('scroll', V.hideTip, { passive: true });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+
+</script>
+</body>
+</html>
